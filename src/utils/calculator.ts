@@ -30,6 +30,12 @@ import {
   MonsoonWireId,
   PvcStripModel,
   PvcStripOverlapId,
+  SkylightBottomRailId,
+  SkylightInstallArea,
+  SkylightModel,
+  SkylightRomanOperation,
+  SkylightTubeId,
+  SkylightWireId,
 } from '../types/gorden';
 import {
   ROLLER_OUTDOOR_MOTOR_INSTALL_NETTO,
@@ -57,6 +63,17 @@ import {
   PVC_STRIP_PRICES,
   computePvcStripCount,
 } from '../data/pvcStripMatrix';
+import {
+  SKYLIGHT_BOTTOM_RAILS,
+  SKYLIGHT_COMPONENTS,
+  SKYLIGHT_CONTROLLERS,
+  SKYLIGHT_FABRICS,
+  SKYLIGHT_MOTORS,
+  SKYLIGHT_TUBES,
+  SKYLIGHT_WIRES,
+  getSkylightRomanBackingCount,
+  matchSkylightGridCell,
+} from '../data/skylightMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -1440,6 +1457,222 @@ export function calculateSharpPointPvcStrip(input: {
     railMetersMain: wM * qty,
     railMetersSheer: 0,
     ringsOrHooks: totalStrips,
+    bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: 0,
+    railCost: 0,
+    sewingSell: 0,
+    sewingCost: 0,
+    addonsSell,
+    addonsCost,
+    addonsLabel: addonTags.join(', '),
+    installSell,
+    installCost,
+    breakdownText,
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
+export function calculateSharpPointSkylight(input: {
+  widthCm: number;
+  heightCm: number; // Panjang / Length / Kedepan
+  qty: number;
+  model: SkylightModel;
+  fabricId: string;
+  motorId: string;
+  controllerId: string;
+  wireId: SkylightWireId;
+  tubeId: SkylightTubeId;
+  bottomRailId: SkylightBottomRailId;
+  includePulley: boolean;
+  includeSideBracket: boolean;
+  includeSquareAxle: boolean;
+  includeBracketLengthen: boolean;
+  includeSquareAxleLengthen: boolean;
+  includeBracketTube120: boolean;
+  romanOperation: SkylightRomanOperation;
+  romanBackingSpacingCm: number;
+  romanIncludeHangers: boolean;
+  installArea: SkylightInstallArea;
+  settings: BusinessSettings;
+}): CalculationResult {
+  const wCm = Math.max(40, Number(input.widthCm) || 200);
+  const lCm = Math.max(60, Number(input.heightCm) || 400);
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const wM = wCm / 100;
+  const lM = lCm / 100;
+  const actualAreaM2 = wM * lM * qty;
+  const warnings: string[] = [];
+
+  const matched = matchSkylightGridCell(input.model, wCm, lCm);
+  let rawSystemPricePerSet = matched.price ?? 0;
+
+  if (matched.unavailableCell) {
+    // Skylight Flat 2.51–3.00 m x 6.01–8.00 m is '-' in brochure
+    rawSystemPricePerSet = matched.row.prices.l6 || 12386000;
+    warnings.push(
+      `Ukuran ${wCm} × ${lCm} cm tidak tersedia pada tabel standar Skylight Flat (maks. 2,51–3,00 × 6,00 m). Harga acuan memakai tier 5,01–6,00 m — pertimbangkan Skylight Roman atau split menjadi 2 unit.`
+    );
+  }
+  if (matched.outOfWidth) {
+    warnings.push(
+      `Lebar ${wCm} cm melebihi batas tabel standar 300 cm. Pertimbangkan membagi menjadi 2 unit atau konsultasi teknis.`
+    );
+  }
+  if (matched.outOfLength) {
+    const maxL = input.model === 'roman' ? 1300 : 800;
+    warnings.push(
+      `Panjang / kedepan ${lCm} cm melebihi batas tabel standar ${maxL} cm.`
+    );
+  }
+
+  const rawSystemTotal = rawSystemPricePerSet * qty;
+
+  // Fabric (Page 16) — Non-Motorized (30% discount)
+  const fabric = SKYLIGHT_FABRICS.find((f) => f.id === input.fabricId) || SKYLIGHT_FABRICS[0];
+  const billingFabricArea = Math.round(Math.max(1, wM) * Math.max(1, lM) * qty * 100) / 100;
+  const rawFabricTotal = Math.round(billingFabricArea * fabric.pricePerM2);
+
+  // Non-motorized hardware add-ons (30% discount)
+  let rawNonMotorAddons = 0;
+  // Motorized add-ons (20% discount)
+  let rawMotorAddons = 0;
+  const addonTags: string[] = [];
+
+  if (input.model === 'roman') {
+    const spacing = Math.max(
+      SKYLIGHT_COMPONENTS.romanMinSpacingCm,
+      Math.min(SKYLIGHT_COMPONENTS.romanMaxSpacingCm, Number(input.romanBackingSpacingCm) || 80)
+    );
+    const backingCount = getSkylightRomanBackingCount(lCm, spacing);
+    if (input.romanOperation === 'manual_spring') {
+      rawNonMotorAddons += SKYLIGHT_COMPONENTS.romanManualSpringSet * qty;
+      addonTags.push(`Manual Spring (${qty} set)`);
+    }
+    if (input.romanIncludeHangers) {
+      const totalBackingBars = backingCount * qty;
+      const totalBackingM = Math.round(totalBackingBars * wM * 100) / 100;
+      const totalHangers = totalBackingBars * 2; // kiri + kanan per backing bar
+      rawNonMotorAddons += Math.round(totalBackingM * SKYLIGHT_COMPONENTS.romanBackingBarSlrPerMeter);
+      rawNonMotorAddons += totalHangers * SKYLIGHT_COMPONENTS.romanHangerSlrPerPcs;
+      addonTags.push(`Backing Bar SLR (${formatNumber(totalBackingM, 1)} m¹)`);
+      addonTags.push(`Hanger SLR (${totalHangers} pcs)`);
+    }
+  }
+
+  if (input.wireId !== 'none') {
+    const wire = SKYLIGHT_WIRES.find((w) => w.id === input.wireId);
+    if (wire && wire.pricePerMeter > 0) {
+      const wireMeters = Math.round(lM * 2 * qty * 100) / 100; // double wire kiri + kanan
+      rawNonMotorAddons += Math.round(wire.pricePerMeter * wireMeters);
+      addonTags.push(`${wire.label} (${formatNumber(wireMeters, 1)} m¹)`);
+    }
+  }
+
+  if (input.tubeId !== 'none') {
+    const tube = SKYLIGHT_TUBES.find((t) => t.id === input.tubeId);
+    if (tube && tube.pricePerMeter > 0) {
+      rawNonMotorAddons += Math.round(tube.pricePerMeter * Math.max(1, wM) * qty);
+      addonTags.push(tube.label);
+    }
+  }
+
+  if (input.bottomRailId !== 'none') {
+    const rail = SKYLIGHT_BOTTOM_RAILS.find((r) => r.id === input.bottomRailId);
+    if (rail && rail.pricePerMeter > 0) {
+      rawNonMotorAddons += Math.round(rail.pricePerMeter * Math.max(1, wM) * qty);
+      addonTags.push(rail.label);
+    }
+  }
+
+  if (input.includePulley) {
+    rawNonMotorAddons += SKYLIGHT_COMPONENTS.directionalPulleySet * qty;
+    addonTags.push('Directional Pulley');
+  }
+  if (input.includeSideBracket) {
+    rawNonMotorAddons += SKYLIGHT_COMPONENTS.sideBracketMotorPcs * qty;
+    addonTags.push('Side Bracket (Motor)');
+  }
+  if (input.includeSquareAxle) {
+    rawNonMotorAddons += SKYLIGHT_COMPONENTS.squareAxleIdlerPcs * qty;
+    addonTags.push('Square Axle (Idler)');
+  }
+  if (input.includeBracketLengthen) {
+    rawNonMotorAddons += SKYLIGHT_COMPONENTS.bracketLengthenMotorPcs * qty;
+    addonTags.push('Bracket Lengthen');
+  }
+  if (input.includeSquareAxleLengthen) {
+    rawNonMotorAddons += SKYLIGHT_COMPONENTS.squareAxleLengthenIdlerPcs * qty;
+    addonTags.push('Square Axle Lengthen');
+  }
+  if (input.includeBracketTube120) {
+    rawNonMotorAddons += SKYLIGHT_COMPONENTS.bracketTube120Pcs * qty;
+    addonTags.push('Bracket Tube 120mm');
+  }
+
+  // Motor & Controller — Motorized System (20% discount!)
+  const useMotor =
+    input.model === 'flat' || input.romanOperation === 'motorized';
+  if (useMotor && input.motorId !== 'none') {
+    const motor = SKYLIGHT_MOTORS.find((m) => m.id === input.motorId);
+    if (motor && motor.pricePerUnit > 0) {
+      rawMotorAddons += motor.pricePerUnit * qty;
+      addonTags.push(`${motor.label} (${qty} unit)`);
+    }
+  }
+  if (useMotor && input.controllerId !== 'none') {
+    const ctrl = SKYLIGHT_CONTROLLERS.find((c) => c.id === input.controllerId);
+    if (ctrl && ctrl.pricePerPcs > 0) {
+      rawMotorAddons += ctrl.pricePerPcs * qty;
+      addonTags.push(`${ctrl.label} (${qty} pcs)`);
+    }
+  }
+
+  // Apply tiered client discounts: 30% Non-Motorized, 20% Motorized
+  const rawMaterialNonMotor = rawSystemTotal + rawFabricTotal;
+  const materialSell = applyDiscount(
+    rawMaterialNonMotor,
+    input.settings.rollerClientDiscountPct
+  );
+  const materialCost = applyDiscount(
+    rawMaterialNonMotor,
+    input.settings.rollerDealerDiscountPct
+  );
+
+  const addonsSell =
+    applyDiscount(rawNonMotorAddons, input.settings.rollerClientDiscountPct) +
+    applyDiscount(rawMotorAddons, input.settings.rollerMotorizedClientDiscountPct);
+  const addonsCost = applyDiscount(
+    rawNonMotorAddons + rawMotorAddons,
+    input.settings.rollerDealerDiscountPct
+  );
+
+  // Installation (Netto — Page 16 & 17 footnotes)
+  let installSell = 0;
+  let installCost = 0;
+  if (input.installArea === 'jakarta') {
+    installSell = SKYLIGHT_COMPONENTS.installJakartaPerSetNetto * qty;
+    installCost = Math.round(installSell * 0.78);
+  } else if (input.installArea === 'bodetabek') {
+    installSell = SKYLIGHT_COMPONENTS.installBodetabekPerSetNetto * qty;
+    installCost = Math.round(installSell * 0.78);
+  }
+
+  const modelTitle = input.model === 'roman' ? 'Skylight Roman' : 'Skylight Flat';
+  const fabricTag = fabric.id === 'none' ? 'System Only' : fabric.label;
+  const breakdownText = `${modelTitle} (${matched.row.widthLabel} × ${matched.col.label}) · ${fabricTag} · ${qty} set`;
+
+  return finalizeResult({
+    actualAreaM2,
+    billingQty: qty,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: Math.round(wM * qty * 100) / 100,
+    railMetersSheer: 0,
+    ringsOrHooks: 0,
     bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
     materialSell,
     materialCost,

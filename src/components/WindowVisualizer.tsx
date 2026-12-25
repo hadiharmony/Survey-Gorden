@@ -36,6 +36,11 @@ interface WindowVisualizerProps {
   pvcStripCount?: number;
   pvcStripIncludeCoverPlate?: boolean;
   pvcStripIncludeBottomCover?: boolean;
+  isSkylight?: boolean;
+  skylightModel?: 'flat' | 'roman';
+  onChangeSkylightModel?: (model: 'flat' | 'roman') => void;
+  skylightBackingCount?: number;
+  skylightIsMotorized?: boolean;
   venetianColorCombo?: VenetianColorCombo;
   onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
@@ -91,6 +96,11 @@ export function WindowVisualizer({
   pvcStripCount,
   pvcStripIncludeCoverPlate,
   pvcStripIncludeBottomCover,
+  isSkylight,
+  skylightModel,
+  onChangeSkylightModel,
+  skylightBackingCount,
+  skylightIsMotorized,
   venetianColorCombo,
   onChangeVenetianColorCombo,
   fabricColorOverride,
@@ -103,6 +113,7 @@ export function WindowVisualizer({
   const [coldRoomOn, setColdRoomOn] = useState(true);
   const [stripTint, setStripTint] = useState<PvcStripTint>('clear');
   const [localPvcStripModel, setLocalPvcStripModel] = useState<'reguler' | 'magnetic'>('reguler');
+  const [localSkylightModel, setLocalSkylightModel] = useState<'flat' | 'roman'>('flat');
   const [localMonsoonModel, setLocalMonsoonModel] = useState<MonsoonVisualModel>('roman');
   const [localOutdoorOp, setLocalOutdoorOp] = useState<'manual_crank' | 'motorized'>('manual_crank');
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
@@ -116,6 +127,13 @@ export function WindowVisualizer({
   const [extraSlatColors, setExtraSlatColors] =
     useState<[string, string, string, string]>(DEFAULT_VENETIAN_EXTRAS);
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
+
+  const activeSkylightModel: 'flat' | 'roman' =
+    skylightModel !== undefined ? skylightModel : localSkylightModel;
+  const setSkylightModel = (model: 'flat' | 'roman') => {
+    setLocalSkylightModel(model);
+    if (onChangeSkylightModel) onChangeSkylightModel(model);
+  };
 
   const activePvcStripModel: 'reguler' | 'magnetic' =
     pvcStripModel !== undefined ? pvcStripModel : localPvcStripModel;
@@ -300,7 +318,9 @@ export function WindowVisualizer({
       <div className="px-4 py-3 border-b border-[#E2E5EC] flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[#141921]">
-            {isPvcStrip
+            {isSkylight
+              ? 'Simulasi Atap Kaca Skylight'
+              : isPvcStrip
               ? 'Simulasi Pintu Ruang Pendingin'
               : isRollerOutdoor
               ? 'Simulasi Roller Outdoor'
@@ -309,7 +329,15 @@ export function WindowVisualizer({
               : 'Simulasi Visual Jendela'}
           </h3>
           <p className="text-xs text-[#525B6B] tabular-nums">
-            {isPvcStrip
+            {isSkylight
+              ? `Lebar ${safeW} × Panjang ${safeH} cm · Model ${
+                  activeSkylightModel === 'roman' ? 'Roman' : 'Flat'
+                }${
+                  activeSkylightModel === 'roman' && skylightBackingCount
+                    ? ` · ${skylightBackingCount} backing bar`
+                    : ''
+                } · ${skylightIsMotorized ? 'Motorized' : 'Manual Spring'}`
+              : isPvcStrip
               ? `Proporsi ${safeW} × ${safeH} cm · ${
                   activePvcStripModel === 'magnetic' ? 'Magnetic 35cm' : 'Reguler 20cm'
                 } · ${pvcStripCount || (activePvcStripModel === 'magnetic' ? Math.max(1, Math.ceil(safeW / 35)) : Math.max(1, Math.ceil(safeW / 15)))} daun`
@@ -346,7 +374,287 @@ export function WindowVisualizer({
       </div>
 
       <div className="relative" style={{ backgroundColor: wallHex }}>
-        {isPvcStrip ? (
+        {isSkylight ? (
+          /* Dedicated Perspective Glass Roof / Skylight Atrium SVG Scene */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={`Simulasi ${
+              activeSkylightModel === 'roman' ? 'Skylight Roman' : 'Skylight Flat'
+            } lebar ${safeW} kali panjang ${safeH} cm`}
+          >
+            {(() => {
+              const skyTop =
+                lightMode === 'malam'
+                  ? '#101A2C'
+                  : lightMode === 'sore'
+                  ? '#F49D6E'
+                  : '#6CB4EE';
+              const skyBottom =
+                lightMode === 'malam'
+                  ? '#243550'
+                  : lightMode === 'sore'
+                  ? '#FDE1B6'
+                  : '#DCF0FA';
+              const isRoman = activeSkylightModel === 'roman';
+              // Perspective trapezoid fitted cleanly to canvasW=420 x canvasH=285
+              const backY = 30;
+              const frontY = 186;
+              const backL = 96;
+              const backR = 324;
+              const frontL = 26;
+              const frontR = 394;
+              const interp = (t: number) => ({
+                y: backY + (frontY - backY) * t,
+                l: backL + (frontL - backL) * t,
+                r: backR + (frontR - backR) * t,
+              });
+              // openness: 0 = full shade covering roof (tEnd=1), 100 = retracted near rear motor beam (tEnd=0.1)
+              const tEnd = Math.max(0.1, 1 - (openness / 100) * 0.9);
+              const shadeEnd = interp(tEnd);
+              const swags = isRoman
+                ? Math.max(3, Math.min(8, skylightBackingCount ? skylightBackingCount - 1 : 5))
+                : 0;
+              const fabricShadeDark = shadeColor(baseColor, -26);
+              const fabricShadeLight = shadeColor(baseColor, 20);
+              const beamColor = '#28303B';
+              const rafterColor = '#465161';
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="skyRoofGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={skyTop} />
+                      <stop offset="100%" stopColor={skyBottom} />
+                    </linearGradient>
+                    <linearGradient id="skyFabricGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={fabricShadeDark} stopOpacity="0.96" />
+                      <stop offset="45%" stopColor={baseColor} stopOpacity="0.92" />
+                      <stop offset="100%" stopColor={fabricShadeLight} stopOpacity="0.95" />
+                    </linearGradient>
+                    <linearGradient id="atriumWallGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#ECEEF1" />
+                      <stop offset="100%" stopColor="#D7DCE3" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Interior room backdrop / walls below glass ceiling */}
+                  <rect x="0" y="0" width={canvasW} height={canvasH} fill="url(#atriumWallGrad)" />
+                  {/* Lower atrium wall & window band */}
+                  <polygon points={`0,186 ${canvasW},186 ${canvasW},${canvasH} 0,${canvasH}`} fill="#CBD2DC" />
+                  <polygon points="26,186 394,186 404,264 16,264" fill="#E7ECEF" />
+                  <rect x="38" y="202" width="104" height="50" fill="#BBD5E8" stroke="#465161" strokeWidth="2" opacity="0.72" />
+                  <rect x="158" y="202" width="104" height="50" fill="#BBD5E8" stroke="#465161" strokeWidth="2" opacity="0.72" />
+                  <rect x="278" y="202" width="104" height="50" fill="#BBD5E8" stroke="#465161" strokeWidth="2" opacity="0.72" />
+                  {/* Soft floor strip */}
+                  <rect x="0" y="264" width={canvasW} height="21" fill="#B6BEC8" />
+
+                  {/* Overhead glass roof opening */}
+                  <polygon
+                    points={`${backL},${backY} ${backR},${backY} ${frontR},${frontY} ${frontL},${frontY}`}
+                    fill="url(#skyRoofGrad)"
+                  />
+
+                  {/* Sun glare / night stars */}
+                  {lightMode === 'malam' ? (
+                    <>
+                      <circle cx="168" cy="68" r="1.3" fill="#FFFFFF" opacity="0.85" />
+                      <circle cx="248" cy="88" r="1.1" fill="#FFFFFF" opacity="0.7" />
+                      <circle cx="136" cy="118" r="1.0" fill="#FFFFFF" opacity="0.65" />
+                      <circle cx="288" cy="62" r="1.4" fill="#FFFFFF" opacity="0.8" />
+                    </>
+                  ) : (
+                    <>
+                      <circle
+                        cx={lightMode === 'sore' ? 286 : 240}
+                        cy={lightMode === 'sore' ? 116 : 68}
+                        r={lightMode === 'sore' ? 22 : 17}
+                        fill="#FFF6D6"
+                        opacity="0.72"
+                      />
+                      <polygon
+                        points={`${backL + 44},${backY} ${backL + 92},${backY} ${frontL + 120},${frontY} ${frontL + 56},${frontY}`}
+                        fill="#FFFFFF"
+                        opacity="0.16"
+                      />
+                    </>
+                  )}
+
+                  {/* Structural skylight cross rafters (mullions) */}
+                  {[0.25, 0.5, 0.75].map((t) => {
+                    const p = interp(t);
+                    return (
+                      <line
+                        key={`rafter-h-${t}`}
+                        x1={p.l}
+                        y1={p.y}
+                        x2={p.r}
+                        y2={p.y}
+                        stroke="#64748B"
+                        strokeWidth="2"
+                        opacity="0.55"
+                      />
+                    );
+                  })}
+                  <line
+                    x1={(backL + backR) / 2}
+                    y1={backY}
+                    x2={(frontL + frontR) / 2}
+                    y2={frontY}
+                    stroke="#64748B"
+                    strokeWidth="2.4"
+                    opacity="0.55"
+                  />
+
+                  {/* Steel outer ceiling beams */}
+                  <polygon points={`${backL - 12},${backY - 10} ${backR + 12},${backY - 10} ${backR},${backY} ${backL},${backY}`} fill={beamColor} />
+                  <polygon points={`${backL - 12},${backY - 10} ${backL},${backY} ${frontL},${frontY} ${frontL - 14},${frontY}`} fill={rafterColor} />
+                  <polygon points={`${backR + 12},${backY - 10} ${frontR + 14},${frontY} ${frontR},${frontY} ${backR},${backY}`} fill={rafterColor} />
+                  <rect x={frontL - 14} y={frontY} width={frontR - frontL + 28} height="10" fill={beamColor} />
+
+                  {/* Double wire sling tension tracks along left & right edges */}
+                  <line x1={backL + 5} y1={backY + 3} x2={frontL + 8} y2={frontY - 2} stroke="#CBD5E1" strokeWidth="1.4" />
+                  <line x1={backR - 5} y1={backY + 3} x2={frontR - 8} y2={frontY - 2} stroke="#CBD5E1" strokeWidth="1.4" />
+                  {isRoman && (
+                    <line
+                      x1={(backL + backR) / 2}
+                      y1={backY + 3}
+                      x2={(frontL + frontR) / 2}
+                      y2={frontY - 2}
+                      stroke="#CBD5E1"
+                      strokeWidth="1"
+                      strokeDasharray="4 3"
+                    />
+                  )}
+
+                  {/* Shading fabric: Flat vs Roman */}
+                  {isRoman ? (
+                    <g>
+                      {Array.from({ length: swags }).map((_, i) => {
+                        const t0 = (i / swags) * tEnd;
+                        const t1 = ((i + 1) / swags) * tEnd;
+                        const p0 = interp(t0);
+                        const p1 = interp(t1);
+                        const sag = 6 + (t1 - t0) * 86;
+                        const midY = (p0.y + p1.y) / 2 + sag;
+                        const midL = (p0.l + p1.l) / 2;
+                        const midR = (p0.r + p1.r) / 2;
+                        return (
+                          <g key={`swag-${i}`}>
+                            <path
+                              d={`M ${p0.l + 3} ${p0.y + 2} L ${p0.r - 3} ${p0.y + 2} L ${p1.r - 3} ${p1.y + 2} Q ${(p1.l + p1.r) / 2} ${midY + 5} ${p1.l + 3} ${p1.y + 2} Z`}
+                              fill={i % 2 === 0 ? baseColor : shadeColor(baseColor, -12)}
+                              fillOpacity="0.93"
+                              stroke={fabricShadeDark}
+                              strokeWidth="0.65"
+                            />
+                            <path
+                              d={`M ${midL + 6} ${midY - 5} Q ${(midL + midR) / 2} ${midY + 3} ${midR - 6} ${midY - 5}`}
+                              fill="none"
+                              stroke={fabricShadeLight}
+                              strokeWidth="0.9"
+                              opacity="0.35"
+                            />
+                            <line
+                              x1={p1.l + 3}
+                              y1={p1.y + 2}
+                              x2={p1.r - 3}
+                              y2={p1.y + 2}
+                              stroke="#E2E8F0"
+                              strokeWidth={2 + t1 * 1.4}
+                              strokeLinecap="round"
+                            />
+                            <circle cx={p1.l + 5} cy={p1.y + 2} r="1.9" fill="#475569" />
+                            <circle cx={p1.r - 5} cy={p1.y + 2} r="1.9" fill="#475569" />
+                          </g>
+                        );
+                      })}
+                    </g>
+                  ) : (
+                    <g>
+                      <polygon
+                        points={`${backL + 4},${backY + 3} ${backR - 4},${backY + 3} ${shadeEnd.r - 5},${shadeEnd.y + 2} ${shadeEnd.l + 5},${shadeEnd.y + 2}`}
+                        fill="url(#skyFabricGrad)"
+                        stroke={fabricShadeDark}
+                        strokeWidth="0.7"
+                      />
+                      {[0.25, 0.5, 0.75].map((u) => {
+                        const bx = backL + 4 + (backR - backL - 8) * u;
+                        const fx = shadeEnd.l + 5 + (shadeEnd.r - shadeEnd.l - 10) * u;
+                        return (
+                          <line
+                            key={`rib-${u}`}
+                            x1={bx}
+                            y1={backY + 3}
+                            x2={fx}
+                            y2={shadeEnd.y + 2}
+                            stroke={fabricShadeLight}
+                            strokeWidth="0.8"
+                            opacity="0.28"
+                          />
+                        );
+                      })}
+                      <rect
+                        x={shadeEnd.l + 2}
+                        y={shadeEnd.y - 2}
+                        width={shadeEnd.r - shadeEnd.l - 4}
+                        height={6 + tEnd * 2.5}
+                        rx="1.8"
+                        fill="#334155"
+                      />
+                      <rect
+                        x={shadeEnd.l + 4}
+                        y={shadeEnd.y - 1}
+                        width={shadeEnd.r - shadeEnd.l - 8}
+                        height="1.8"
+                        rx="0.9"
+                        fill="#94A3B8"
+                        opacity="0.7"
+                      />
+                    </g>
+                  )}
+
+                  {/* Rear motorized roller tube & brackets */}
+                  <rect x={backL - 4} y={backY - 2} width={backR - backL + 8} height="8" rx="3.5" fill="#1E293B" />
+                  <rect x={backL - 2} y={backY - 1} width={backR - backL + 4} height="2.4" rx="1.2" fill="#64748B" opacity="0.65" />
+                  {skylightIsMotorized ? (
+                    <g>
+                      <rect x={backR - 4} y={backY - 3} width="15" height="11" rx="2" fill="#0F172A" />
+                      <circle cx={backR + 3.5} cy={backY + 2.5} r="1.9" fill="#22C55E" />
+                      <g transform="translate(384, 210)">
+                        <rect x="0" y="0" width="16" height="30" rx="4" fill="#1E293B" stroke="#475569" strokeWidth="0.9" />
+                        <circle cx="8" cy="7.5" r="2.1" fill="#22C55E" />
+                        <circle cx="8" cy="15" r="2" fill="#CBD5E1" />
+                        <circle cx="8" cy="22.5" r="2" fill="#94A3B8" />
+                      </g>
+                    </g>
+                  ) : (
+                    <g>
+                      <rect x={backR - 2} y={backY - 2.5} width="12" height="10" rx="2" fill="#475569" />
+                      <line x1={backR + 4} y1={backY + 7.5} x2={backR + 4} y2={backY + 22} stroke="#334155" strokeWidth="1.8" />
+                      <circle cx={backR + 4} cy={backY + 23} r="2.5" fill="#E2E8F0" stroke="#334155" strokeWidth="0.9" />
+                    </g>
+                  )}
+
+                  {/* Dimension label at bottom */}
+                  <text
+                    x={canvasW / 2}
+                    y={278}
+                    textAnchor="middle"
+                    fill="#334155"
+                    fontSize="9.5"
+                    fontWeight="600"
+                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                  >
+                    L {widthCm} cm × P {heightCm} cm · {isRoman ? 'Roman' : 'Flat'} · {openness}% Terbuka
+                  </text>
+                </>
+              );
+            })()}
+          </svg>
+        ) : isPvcStrip ? (
           /* Dedicated Cold Room / Refrigerated Storage Doorway SVG Scene */
           <svg
             viewBox={`0 0 ${canvasW} ${canvasH}`}
@@ -2292,8 +2600,97 @@ export function WindowVisualizer({
 
       {/* Controls footer: fabric color, wall swatches & openness */}
       <div className="px-4 py-3 border-t border-[#E2E5EC] bg-[#FAFBFC] space-y-3">
-        {/* Controls khusus PVC Strip Curtain */}
-        {isPvcStrip ? (
+        {/* Controls khusus Skylight Flat & Roman */}
+        {isSkylight ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: 'flat', label: 'Skylight Flat' },
+                    { id: 'roman', label: 'Skylight Roman' },
+                  ] as { id: 'flat' | 'roman'; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSkylightModel(opt.id)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeSkylightModel === opt.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-[#525B6B]">
+                {activeSkylightModel === 'roman'
+                  ? 'Lipatan lengkung (Backing Bar SLR 60–100 cm)'
+                  : 'Kain tarik datar + Double Wire sling'}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between text-[11px] mb-1">
+                  <span className="font-medium text-[#525B6B]">Bukaan Atap Skylight</span>
+                  <span className="font-mono font-semibold text-[#141921] tabular-nums">
+                    {openness === 0
+                      ? 'Tertutup Penuh (0%)'
+                      : openness >= 95
+                      ? 'Terbuka Penuh (100%)'
+                      : `${openness}% Terbuka`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={openness}
+                  onChange={(e) => setOpenness(Number(e.target.value))}
+                  className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                  aria-label="Persentase bukaan atap skylight"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#525B6B] mr-1">Warna Kain:</span>
+                {FABRIC_PRESETS.slice(0, 7).map((preset) => {
+                  const selected = baseColor.toLowerCase() === preset.hex.toLowerCase();
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setFabricColor(preset.hex)}
+                      title={preset.name}
+                      className={`w-5 h-5 rounded-full border transition-transform ${
+                        selected
+                          ? 'ring-2 ring-offset-1 ring-[#1E5C53] border-white scale-110'
+                          : 'border-black/15 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: preset.hex }}
+                      aria-label={`Warna kain ${preset.name}`}
+                    />
+                  );
+                })}
+              </div>
+              {activeFabricOverride && (
+                <button
+                  type="button"
+                  onClick={() => setFabricColor(null)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#525B6B] hover:text-[#141921]"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        ) : isPvcStrip ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
               <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">

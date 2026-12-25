@@ -29,6 +29,12 @@ import {
   RollerOutdoorMotorOption,
   RollerOutdoorOperation,
   RollerSystemId,
+  SkylightBottomRailId,
+  SkylightInstallArea,
+  SkylightModel,
+  SkylightRomanOperation,
+  SkylightTubeId,
+  SkylightWireId,
   VenetianColorCombo,
   VenetianMotorOption,
   VerticalMotorOption,
@@ -44,6 +50,7 @@ import {
   calculateSharpPointPvcStrip,
   calculateSharpPointRoller,
   calculateSharpPointRollerOutdoor,
+  calculateSharpPointSkylight,
   calculateSharpPointVenetian,
   calculateSharpPointVertical,
   calculateSharpPointWooden,
@@ -107,6 +114,17 @@ import {
   PVC_STRIP_PRICES,
   computePvcStripCount,
 } from '../data/pvcStripMatrix';
+import {
+  SKYLIGHT_BOTTOM_RAILS,
+  SKYLIGHT_COMPONENTS,
+  SKYLIGHT_CONTROLLERS,
+  SKYLIGHT_FABRICS,
+  SKYLIGHT_MOTORS,
+  SKYLIGHT_TUBES,
+  SKYLIGHT_WIRES,
+  getSkylightRomanBackingCount,
+  matchSkylightGridCell,
+} from '../data/skylightMatrix';
 import { WindowVisualizer } from './WindowVisualizer';
 import { CatalogSwatch } from './CatalogSwatch';
 
@@ -188,6 +206,25 @@ export interface CalculatorDraft {
   pvcStripIncludeCoverPlate: boolean;
   pvcStripIncludeBottomCover: boolean;
   pvcStripIncludeAssembly: boolean;
+  // SharpPoint Skylight Flat & Roman fields
+  useSkylightMatrix: boolean;
+  skylightModel: SkylightModel;
+  skylightFabricId: string;
+  skylightMotorId: string;
+  skylightControllerId: string;
+  skylightWireId: SkylightWireId;
+  skylightTubeId: SkylightTubeId;
+  skylightBottomRailId: SkylightBottomRailId;
+  skylightIncludePulley: boolean;
+  skylightIncludeSideBracket: boolean;
+  skylightIncludeSquareAxle: boolean;
+  skylightIncludeBracketLengthen: boolean;
+  skylightIncludeSquareAxleLengthen: boolean;
+  skylightIncludeBracketTube120: boolean;
+  skylightRomanOperation: SkylightRomanOperation;
+  skylightRomanBackingSpacingCm: number;
+  skylightRomanIncludeHangers: boolean;
+  skylightInstallArea: SkylightInstallArea;
   customFabricColor?: string | null;
   notes: string;
 }
@@ -379,7 +416,27 @@ export function CalculatorView({
     !draft.useWoodenMatrix &&
     !draft.useZebraMatrix &&
     !draft.useMonsoonMatrix &&
+    !draft.useSkylightMatrix &&
     draft.usePvcStripMatrix;
+  const isSkylightMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    draft.useSkylightMatrix;
+  const skylightMatch = useMemo(
+    () => matchSkylightGridCell(draft.skylightModel, draft.widthCm, draft.heightCm),
+    [draft.skylightModel, draft.widthCm, draft.heightCm]
+  );
+  const skylightBackingCount =
+    draft.skylightModel === 'roman'
+      ? getSkylightRomanBackingCount(draft.heightCm, draft.skylightRomanBackingSpacingCm)
+      : 0;
+  const skylightFabric =
+    SKYLIGHT_FABRICS.find((f) => f.id === draft.skylightFabricId) || SKYLIGHT_FABRICS[0];
   const pvcStripCount = computePvcStripCount(
     draft.widthCm,
     draft.pvcStripModel,
@@ -393,7 +450,8 @@ export function CalculatorView({
     isWoodenMode ||
     isZebraMode ||
     isMonsoonMode ||
-    isPvcStripMode;
+    isPvcStripMode ||
+    isSkylightMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -562,6 +620,21 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isSkylightMode) {
+      const rawPrice = skylightMatch.price ?? 0;
+      return {
+        id: `skylight-${draft.skylightModel}`,
+        code: 'SKY',
+        name: `SharpPoint Skylight ${draft.skylightModel === 'roman' ? 'Roman' : 'Flat'}`,
+        category: 'roller',
+        unit: 'm2',
+        costPrice: applyDiscount(rawPrice, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(rawPrice, settings.rollerClientDiscountPct),
+        colorHex: skylightFabric.swatchHex,
+        opacityLevel: 'Sunscreen',
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
@@ -572,6 +645,10 @@ export function CalculatorView({
     isZebraMode,
     isMonsoonMode,
     isPvcStripMode,
+    isSkylightMode,
+    skylightMatch.price,
+    skylightFabric.swatchHex,
+    draft.skylightModel,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
@@ -730,6 +807,31 @@ export function CalculatorView({
         settings,
       });
     }
+    if (isSkylightMode) {
+      return calculateSharpPointSkylight({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        model: draft.skylightModel,
+        fabricId: draft.skylightFabricId,
+        motorId: draft.skylightMotorId,
+        controllerId: draft.skylightControllerId,
+        wireId: draft.skylightWireId,
+        tubeId: draft.skylightTubeId,
+        bottomRailId: draft.skylightBottomRailId,
+        includePulley: draft.skylightIncludePulley,
+        includeSideBracket: draft.skylightIncludeSideBracket,
+        includeSquareAxle: draft.skylightIncludeSquareAxle,
+        includeBracketLengthen: draft.skylightIncludeBracketLengthen,
+        includeSquareAxleLengthen: draft.skylightIncludeSquareAxleLengthen,
+        includeBracketTube120: draft.skylightIncludeBracketTube120,
+        romanOperation: draft.skylightRomanOperation,
+        romanBackingSpacingCm: draft.skylightRomanBackingSpacingCm,
+        romanIncludeHangers: draft.skylightRomanIncludeHangers,
+        installArea: draft.skylightInstallArea,
+        settings,
+      });
+    }
     return calculateWindowItem({
       widthCm: draft.widthCm,
       heightCm: draft.heightCm,
@@ -755,6 +857,7 @@ export function CalculatorView({
     isZebraMode,
     isMonsoonMode,
     isPvcStripMode,
+    isSkylightMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
@@ -807,6 +910,9 @@ export function CalculatorView({
         : `SharpPoint PVC Strip Curtain Magnetic 35cm (${pvcStripCount} daun)`;
 
     const rollerOutdoorProductName = `SharpPoint Roller Outdoor ${selectedRollerRow.label} · ${selectedRollerSystem.shortName}`;
+    const skylightProductName = `SharpPoint Skylight ${
+      draft.skylightModel === 'roman' ? 'Roman' : 'Flat'
+    } (${skylightMatch.row.widthLabel} × ${skylightMatch.col.label})`;
 
     const windowItem: WindowItem = {
       id: draft.editingWindowId || `win-${Date.now()}`,
@@ -829,6 +935,8 @@ export function CalculatorView({
         ? `monsoon-${draft.monsoonMode}`
         : isPvcStripMode
         ? `pvc-strip-${draft.pvcStripModel}`
+        : isSkylightMode
+        ? `skylight-${draft.skylightModel}`
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -846,8 +954,10 @@ export function CalculatorView({
         ? monsoonProductName
         : isPvcStripMode
         ? pvcStripProductName
+        : isSkylightMode
+        ? skylightProductName
         : selectedProduct.name,
-      category: isRollerMode || isRollerOutdoorMode || isMonsoonMode || isPvcStripMode
+      category: isRollerMode || isRollerOutdoorMode || isMonsoonMode || isPvcStripMode || isSkylightMode
         ? 'roller'
         : isVerticalMode
         ? 'vertical'
@@ -874,6 +984,8 @@ export function CalculatorView({
           ? '#4B5056'
           : isPvcStripMode
           ? '#EDF6F9'
+          : isSkylightMode
+          ? skylightFabric.swatchHex
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
@@ -899,7 +1011,7 @@ export function CalculatorView({
         ? draft.rollerSystemId === 'cover_box'
         : isZebraMode
         ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
-        : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode || isPvcStripMode
+        : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode || isPvcStripMode || isSkylightMode
         ? false
         : isBoxAllowed
         ? draft.includeBoxCover
@@ -967,6 +1079,34 @@ export function CalculatorView({
       pvcStripIncludeCoverPlate: isPvcStripMode ? draft.pvcStripIncludeCoverPlate : undefined,
       pvcStripIncludeBottomCover: isPvcStripMode ? draft.pvcStripIncludeBottomCover : undefined,
       pvcStripIncludeAssembly: isPvcStripMode ? draft.pvcStripIncludeAssembly : undefined,
+      useSkylightMatrix: isSkylightMode,
+      skylightModel: isSkylightMode ? draft.skylightModel : undefined,
+      skylightFabricId: isSkylightMode ? draft.skylightFabricId : undefined,
+      skylightMotorId: isSkylightMode ? draft.skylightMotorId : undefined,
+      skylightControllerId: isSkylightMode ? draft.skylightControllerId : undefined,
+      skylightWireId: isSkylightMode ? draft.skylightWireId : undefined,
+      skylightTubeId: isSkylightMode ? draft.skylightTubeId : undefined,
+      skylightBottomRailId: isSkylightMode ? draft.skylightBottomRailId : undefined,
+      skylightIncludePulley: isSkylightMode ? draft.skylightIncludePulley : undefined,
+      skylightIncludeSideBracket: isSkylightMode ? draft.skylightIncludeSideBracket : undefined,
+      skylightIncludeSquareAxle: isSkylightMode ? draft.skylightIncludeSquareAxle : undefined,
+      skylightIncludeBracketLengthen: isSkylightMode
+        ? draft.skylightIncludeBracketLengthen
+        : undefined,
+      skylightIncludeSquareAxleLengthen: isSkylightMode
+        ? draft.skylightIncludeSquareAxleLengthen
+        : undefined,
+      skylightIncludeBracketTube120: isSkylightMode
+        ? draft.skylightIncludeBracketTube120
+        : undefined,
+      skylightRomanOperation: isSkylightMode ? draft.skylightRomanOperation : undefined,
+      skylightRomanBackingSpacingCm: isSkylightMode
+        ? draft.skylightRomanBackingSpacingCm
+        : undefined,
+      skylightRomanIncludeHangers: isSkylightMode
+        ? draft.skylightRomanIncludeHangers
+        : undefined,
+      skylightInstallArea: isSkylightMode ? draft.skylightInstallArea : undefined,
       notes: draft.notes.trim(),
       calc,
     };
@@ -1164,14 +1304,14 @@ export function CalculatorView({
               </div>
               <div>
                 <label htmlFor="height-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                  Tinggi (cm)
+                  {isSkylightMode ? 'Panjang / Kedepan (cm)' : 'Tinggi (cm)'}
                 </label>
                 <input
                   id="height-cm"
                   type="number"
                   inputMode="decimal"
                   min={10}
-                  max={800}
+                  max={isSkylightMode ? 1500 : 800}
                   value={draft.heightCm || ''}
                   onChange={(e) => onChangeDraft({ heightCm: Number(e.target.value) })}
                   className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
@@ -1245,6 +1385,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1268,6 +1409,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1291,6 +1433,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       rollerRowId: isSergeFerrariRow(selectedRollerRow)
                         ? selectedRollerRow.id
                         : 'sp-uv-s86',
@@ -1333,6 +1476,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1356,6 +1500,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1379,6 +1524,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1402,6 +1548,7 @@ export function CalculatorView({
                       useZebraMatrix: true,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1425,6 +1572,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: true,
                       usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1448,6 +1596,7 @@ export function CalculatorView({
                       useZebraMatrix: false,
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: true,
+                      useSkylightMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1458,6 +1607,30 @@ export function CalculatorView({
                   }`}
                 >
                   PVC Strip
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isSkylightMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Skylight
                 </button>
               </div>
             </div>
@@ -3685,6 +3858,361 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+            ) : isSkylightMode ? (
+              <div className="space-y-4">
+                {/* Model Picker: Flat vs Roman */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    Model Skylight (SharpPoint Hal. 16 &amp; 17)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        {
+                          id: 'flat',
+                          title: 'Skylight Flat (Hal. 16)',
+                          desc: 'Kain tarik datar + sistem motorized · maks. 3,0×6,0 m (2,5×8,0 m)',
+                        },
+                        {
+                          id: 'roman',
+                          title: 'Skylight Roman (Hal. 17)',
+                          desc: 'Lipatan lengkung Backing Bar SLR · maks. 3,0×13,0 m',
+                        },
+                      ] as { id: SkylightModel; title: string; desc: string }[]
+                    ).map((opt) => {
+                      const active = draft.skylightModel === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ skylightModel: opt.id })}
+                          className={`p-3 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/[0.04]'
+                              : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#141921]">{opt.title}</span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
+                          </div>
+                          <p className="text-[11px] text-[#525B6B] mt-0.5">{opt.desc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Matched System Tier Chip */}
+                <div className="p-3 rounded-lg bg-[#F0F7F6] border border-[#C6E2DE] text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-[#1E5C53]">Tier System Only:</span>{' '}
+                    <span className="text-[#141921]">
+                      {skylightMatch.row.widthLabel} × {skylightMatch.col.label}
+                    </span>
+                  </div>
+                  <span className="font-mono font-semibold text-[#141921] tabular-nums">
+                    {formatRupiah(
+                      applyDiscount(
+                        skylightMatch.price ?? skylightMatch.row.prices.l6 ?? 0,
+                        settings.rollerClientDiscountPct
+                      )
+                    )}
+                    /set (-{settings.rollerClientDiscountPct}%)
+                  </span>
+                </div>
+
+                {/* Fabric Picker (Non-Motorized discount) */}
+                <div>
+                  <label className="block text-xs font-medium text-[#525B6B] mb-1">
+                    Pilihan Kain / Fabric Skylight (Diskon Non-Motorized -{settings.rollerClientDiscountPct}%)
+                  </label>
+                  <select
+                    value={draft.skylightFabricId}
+                    onChange={(e) => onChangeDraft({ skylightFabricId: e.target.value })}
+                    className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                  >
+                    {SKYLIGHT_FABRICS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label}
+                        {f.pricePerM2 > 0
+                          ? ` (${formatRupiah(
+                              applyDiscount(f.pricePerM2, settings.rollerClientDiscountPct)
+                            )}/m²)`
+                          : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Roman Operation & Backing Bar */}
+                {draft.skylightModel === 'roman' && (
+                  <div className="p-3 rounded-lg border border-[#E2E5EC] bg-[#FAFBFC] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#141921]">
+                        Pengoperasian &amp; Backing Bar Skylight Roman
+                      </span>
+                      <span className="text-[11px] font-mono text-[#1E5C53] font-semibold">
+                        {skylightBackingCount} Backing Bar SLR
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'manual_spring', label: 'Manual Spring' },
+                          { id: 'motorized', label: 'Motorized System' },
+                        ] as { id: SkylightRomanOperation; label: string }[]
+                      ).map((op) => (
+                        <button
+                          key={op.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ skylightRomanOperation: op.id })}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors ${
+                            draft.skylightRomanOperation === op.id
+                              ? 'border-[#1E5C53] bg-[#1E5C53] text-white'
+                              : 'border-[#D4D8E1] bg-white text-[#141921]'
+                          }`}
+                        >
+                          {op.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center text-xs">
+                      <div>
+                        <label className="block text-[11px] text-[#525B6B] mb-1">
+                          Jarak Backing Bar (60–100 cm)
+                        </label>
+                        <input
+                          type="number"
+                          min={60}
+                          max={100}
+                          step={5}
+                          value={draft.skylightRomanBackingSpacingCm}
+                          onChange={(e) =>
+                            onChangeDraft({
+                              skylightRomanBackingSpacingCm: Math.max(
+                                60,
+                                Math.min(100, Number(e.target.value) || 80)
+                              ),
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 bg-white border border-[#D4D8E1] rounded-md font-mono tabular-nums"
+                        />
+                      </div>
+                      <label className="flex items-center gap-2 cursor-pointer pt-4">
+                        <input
+                          type="checkbox"
+                          checked={draft.skylightRomanIncludeHangers}
+                          onChange={(e) =>
+                            onChangeDraft({ skylightRomanIncludeHangers: e.target.checked })
+                          }
+                          className="accent-[#1E5C53] w-4 h-4"
+                        />
+                        <span className="text-[11px] text-[#141921]">
+                          Sertakan Backing Bar &amp; Hanger SLR
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {/* Motor & Controller (Motorized System — 20% discount) */}
+                {(draft.skylightModel === 'flat' ||
+                  draft.skylightRomanOperation === 'motorized') && (
+                  <div className="p-3 rounded-lg border border-[#E2E5EC] bg-white space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#141921]">
+                        Motor &amp; Controller (Motorized System)
+                      </span>
+                      <span className="text-[10px] font-medium text-[#1E5C53]">
+                        Diskon -{settings.rollerMotorizedClientDiscountPct}%
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] text-[#525B6B] mb-1">
+                          Motor Type
+                        </label>
+                        <select
+                          value={draft.skylightMotorId}
+                          onChange={(e) => onChangeDraft({ skylightMotorId: e.target.value })}
+                          className="w-full px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {SKYLIGHT_MOTORS.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                              {m.pricePerUnit > 0
+                                ? ` (+${formatRupiah(
+                                    applyDiscount(
+                                      m.pricePerUnit,
+                                      settings.rollerMotorizedClientDiscountPct
+                                    )
+                                  )})`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-[#525B6B] mb-1">
+                          Controller / Remote
+                        </label>
+                        <select
+                          value={draft.skylightControllerId}
+                          onChange={(e) =>
+                            onChangeDraft({ skylightControllerId: e.target.value })
+                          }
+                          className="w-full px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {SKYLIGHT_CONTROLLERS.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label}
+                              {c.pricePerPcs > 0
+                                ? ` (+${formatRupiah(
+                                    applyDiscount(
+                                      c.pricePerPcs,
+                                      settings.rollerMotorizedClientDiscountPct
+                                    )
+                                  )})`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* System Components (Wire, Tube, Bottom Rail, Pulley/Brackets) */}
+                <div className="space-y-2.5">
+                  <span className="block text-xs font-medium text-[#525B6B]">
+                    Komponen Tambahan Skylight (Diskon Non-Motorized -{settings.rollerClientDiscountPct}%)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <select
+                      value={draft.skylightWireId}
+                      onChange={(e) =>
+                        onChangeDraft({ skylightWireId: e.target.value as SkylightWireId })
+                      }
+                      aria-label="Double Wire Skylight"
+                      className="px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                    >
+                      {SKYLIGHT_WIRES.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.label}
+                          {w.pricePerMeter > 0
+                            ? ` (${formatRupiah(
+                                applyDiscount(w.pricePerMeter, settings.rollerClientDiscountPct)
+                              )}/m¹)`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={draft.skylightTubeId}
+                      onChange={(e) =>
+                        onChangeDraft({ skylightTubeId: e.target.value as SkylightTubeId })
+                      }
+                      aria-label="Tube Skylight"
+                      className="px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                    >
+                      {SKYLIGHT_TUBES.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={draft.skylightBottomRailId}
+                      onChange={(e) =>
+                        onChangeDraft({
+                          skylightBottomRailId: e.target.value as SkylightBottomRailId,
+                        })
+                      }
+                      aria-label="Bottom Rail Skylight"
+                      className="px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                    >
+                      {SKYLIGHT_BOTTOM_RAILS.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                    {(
+                      [
+                        { key: 'skylightIncludePulley', label: 'Directional Pulley' },
+                        { key: 'skylightIncludeSideBracket', label: 'Side Bracket (Motor)' },
+                        { key: 'skylightIncludeSquareAxle', label: 'Square Axle (Idler)' },
+                        { key: 'skylightIncludeBracketLengthen', label: 'Bracket Lengthen' },
+                        { key: 'skylightIncludeSquareAxleLengthen', label: 'Axle Lengthen' },
+                        { key: 'skylightIncludeBracketTube120', label: 'Bracket Tube 120mm' },
+                      ] as const
+                    ).map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center gap-1.5 p-2 rounded-lg border border-[#E2E5EC] bg-white cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={draft[item.key]}
+                          onChange={(e) =>
+                            onChangeDraft({ [item.key]: e.target.checked } as Partial<CalculatorDraft>)
+                          }
+                          className="accent-[#1E5C53] w-3.5 h-3.5"
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Installation Area (Jakarta / Bodetabek netto) */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    Biaya Pemasangan Skylight (Netto — Hal. 16 &amp; 17)
+                  </span>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {(
+                      [
+                        { id: 'jakarta', label: `Jakarta (${formatRupiah(SKYLIGHT_COMPONENTS.installJakartaPerSetNetto)})` },
+                        { id: 'bodetabek', label: `Bodetabek (${formatRupiah(SKYLIGHT_COMPONENTS.installBodetabekPerSetNetto)})` },
+                        { id: 'none', label: 'Tanpa Pasang' },
+                      ] as { id: SkylightInstallArea; label: string }[]
+                    ).map((area) => (
+                      <button
+                        key={area.id}
+                        type="button"
+                        onClick={() => onChangeDraft({ skylightInstallArea: area.id })}
+                        className={`px-2.5 py-2 rounded-lg border font-medium text-[11px] transition-colors ${
+                          draft.skylightInstallArea === area.id
+                            ? 'border-[#1E5C53] bg-[#1E5C53]/[0.06] text-[#1E5C53]'
+                            : 'border-[#E2E5EC] bg-white text-[#525B6B]'
+                        }`}
+                      >
+                        {area.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-[#64748B] mt-1">
+                    Belum termasuk steger, konstruksi, sipil, dan instalasi listrik tambahan.
+                  </p>
+                </div>
+
+                {/* Skylight Warnings */}
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -3877,6 +4405,7 @@ export function CalculatorView({
 
             {/* Install toggle + field note */}
             <div className="pt-3 border-t border-[#E2E5EC] space-y-3">
+              {!isSkylightMode && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -3926,6 +4455,7 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+              )}
 
               <div>
                 <label htmlFor="win-notes" className="block text-xs font-medium text-[#525B6B] mb-1">
@@ -4041,6 +4571,24 @@ export function CalculatorView({
             pvcStripIncludeBottomCover={
               isPvcStripMode ? draft.pvcStripIncludeBottomCover : undefined
             }
+            isSkylight={isSkylightMode}
+            skylightModel={isSkylightMode ? draft.skylightModel : undefined}
+            onChangeSkylightModel={
+              isSkylightMode
+                ? (model) => onChangeDraft({ skylightModel: model })
+                : undefined
+            }
+            skylightBackingCount={
+              isSkylightMode && draft.skylightModel === 'roman'
+                ? skylightBackingCount
+                : undefined
+            }
+            skylightIsMotorized={
+              isSkylightMode
+                ? draft.skylightModel === 'flat' ||
+                  draft.skylightRomanOperation === 'motorized'
+                : undefined
+            }
             venetianColorCombo={
               isVenetianMode ? draft.venetianColorCombo : undefined
             }
@@ -4089,13 +4637,15 @@ export function CalculatorView({
                     ? 'Monsoon Blinds'
                     : isPvcStripMode
                     ? 'PVC Strip Curtain'
+                    : isSkylightMode
+                    ? `Skylight ${draft.skylightModel === 'roman' ? 'Roman' : 'Flat'}`
                     : 'Material Blinds'}{' '}
-                  ({formatNumber(calc.billingQty, isCurtain ? 1 : isMonsoonMode && draft.monsoonMode === 'grid' ? 0 : 2)}{' '}
+                  ({formatNumber(calc.billingQty, isCurtain ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode ? 0 : 2)}{' '}
                   {isCurtain
                     ? 'm'
                     : isPvcStripMode
                     ? 'm¹'
-                    : isMonsoonMode && draft.monsoonMode === 'grid'
+                    : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode
                     ? 'set'
                     : isRollerMode &&
                       selectedRollerRow.isSystemOnly &&

@@ -13,6 +13,7 @@ import {
   ZebraSystemId,
   MonsoonMode,
   PvcStripModel,
+  SkylightModel,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
@@ -25,6 +26,7 @@ import { WoodenMatrixView } from './WoodenMatrixView';
 import { ZebraMatrixView } from './ZebraMatrixView';
 import { MonsoonMatrixView } from './MonsoonMatrixView';
 import { PvcStripMatrixView } from './PvcStripMatrixView';
+import { SkylightMatrixView } from './SkylightMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -48,6 +50,11 @@ interface CatalogViewProps {
     model: PvcStripModel,
     sampleWidthCm?: number,
     sampleHeightCm?: number
+  ) => void;
+  onPickSkylightMatrix: (
+    model: SkylightModel,
+    widthCm: number,
+    lengthCm: number
   ) => void;
 }
 
@@ -92,6 +99,7 @@ export function CatalogView({
   onPickZebraMatrix,
   onPickMonsoonMatrix,
   onPickPvcStripMatrix,
+  onPickSkylightMatrix,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
     | 'umum'
@@ -103,6 +111,7 @@ export function CatalogView({
     | 'zebra'
     | 'monsoon'
     | 'pvc_strip'
+    | 'skylight'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -286,6 +295,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('skylight')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'skylight'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Skylight Flat &amp; Roman
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -313,6 +333,8 @@ export function CatalogView({
         <MonsoonMatrixView settings={settings} onPickMode={onPickMonsoonMatrix} />
       ) : catalogMode === 'pvc_strip' ? (
         <PvcStripMatrixView settings={settings} onPickModel={onPickPvcStripMatrix} />
+      ) : catalogMode === 'skylight' ? (
+        <SkylightMatrixView settings={settings} onPickCell={onPickSkylightMatrix} />
       ) : (
         <>
           {/* Category filter bar */}

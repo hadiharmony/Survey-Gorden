@@ -281,6 +281,14 @@ export type MonsoonBottomGuideId =
 export type PvcStripModel = 'reguler' | 'magnetic';
 export type PvcStripOverlapId = 'overlap_25' | 'overlap_50' | 'none';
 
+/* ---------- SharpPoint Skylight (Flat Hal. 16 & Roman Hal. 17) ---------- */
+export type SkylightModel = 'flat' | 'roman';
+export type SkylightInstallArea = 'jakarta' | 'bodetabek' | 'none';
+export type SkylightRomanOperation = 'manual_spring' | 'motorized';
+export type SkylightWireId = 'none' | 'double_2.0' | 'double_2.5';
+export type SkylightTubeId = 'none' | '50mm' | '65mm' | '78mm' | '90mm' | '120mm';
+export type SkylightBottomRailId = 'none' | 'heavy_duty' | 'peredam' | 'pulling';
+
 export interface MonsoonGridColumn {
   id: MonsoonBackingColId;
   label: string;
@@ -413,6 +421,25 @@ export interface WindowItem {
   pvcStripIncludeCoverPlate?: boolean;
   pvcStripIncludeBottomCover?: boolean;
   pvcStripIncludeAssembly?: boolean;
+  // Skylight Flat & Roman metadata
+  useSkylightMatrix?: boolean;
+  skylightModel?: SkylightModel;
+  skylightFabricId?: string;
+  skylightMotorId?: string;
+  skylightControllerId?: string;
+  skylightWireId?: SkylightWireId;
+  skylightTubeId?: SkylightTubeId;
+  skylightBottomRailId?: SkylightBottomRailId;
+  skylightIncludePulley?: boolean;
+  skylightIncludeSideBracket?: boolean;
+  skylightIncludeSquareAxle?: boolean;
+  skylightIncludeBracketLengthen?: boolean;
+  skylightIncludeSquareAxleLengthen?: boolean;
+  skylightIncludeBracketTube120?: boolean;
+  skylightRomanOperation?: SkylightRomanOperation;
+  skylightRomanBackingSpacingCm?: number;
+  skylightRomanIncludeHangers?: boolean;
+  skylightInstallArea?: SkylightInstallArea;
   notes: string;
   calc: CalculationResult;
 }

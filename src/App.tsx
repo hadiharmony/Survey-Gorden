@@ -21,6 +21,7 @@ import {
   ProjectOrder,
   PvcStripModel,
   RollerSystemId,
+  SkylightModel,
   VenetianColorCombo,
   VerticalSlatSize,
   VerticalSystemId,
@@ -113,6 +114,24 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     pvcStripIncludeCoverPlate: true,
     pvcStripIncludeBottomCover: true,
     pvcStripIncludeAssembly: true,
+    useSkylightMatrix: false,
+    skylightModel: 'flat',
+    skylightFabricId: 'sf_s86_s92',
+    skylightMotorId: 'novo_k45_el',
+    skylightControllerId: 'novo_btn_black_5ch',
+    skylightWireId: 'double_2.0',
+    skylightTubeId: 'none',
+    skylightBottomRailId: 'none',
+    skylightIncludePulley: false,
+    skylightIncludeSideBracket: false,
+    skylightIncludeSquareAxle: false,
+    skylightIncludeBracketLengthen: false,
+    skylightIncludeSquareAxleLengthen: false,
+    skylightIncludeBracketTube120: false,
+    skylightRomanOperation: 'motorized',
+    skylightRomanBackingSpacingCm: 80,
+    skylightRomanIncludeHangers: true,
+    skylightInstallArea: 'jakarta',
     customFabricColor: null,
     notes: '',
   };
@@ -342,6 +361,24 @@ export default function App() {
       pvcStripIncludeCoverPlate: Boolean(w.pvcStripIncludeCoverPlate ?? true),
       pvcStripIncludeBottomCover: Boolean(w.pvcStripIncludeBottomCover ?? true),
       pvcStripIncludeAssembly: Boolean(w.pvcStripIncludeAssembly ?? true),
+      useSkylightMatrix: Boolean(w.useSkylightMatrix),
+      skylightModel: w.skylightModel || 'flat',
+      skylightFabricId: w.skylightFabricId || 'sf_s86_s92',
+      skylightMotorId: w.skylightMotorId || 'novo_k45_el',
+      skylightControllerId: w.skylightControllerId || 'novo_btn_black_5ch',
+      skylightWireId: w.skylightWireId || 'double_2.0',
+      skylightTubeId: w.skylightTubeId || 'none',
+      skylightBottomRailId: w.skylightBottomRailId || 'none',
+      skylightIncludePulley: Boolean(w.skylightIncludePulley),
+      skylightIncludeSideBracket: Boolean(w.skylightIncludeSideBracket),
+      skylightIncludeSquareAxle: Boolean(w.skylightIncludeSquareAxle),
+      skylightIncludeBracketLengthen: Boolean(w.skylightIncludeBracketLengthen),
+      skylightIncludeSquareAxleLengthen: Boolean(w.skylightIncludeSquareAxleLengthen),
+      skylightIncludeBracketTube120: Boolean(w.skylightIncludeBracketTube120),
+      skylightRomanOperation: w.skylightRomanOperation || 'motorized',
+      skylightRomanBackingSpacingCm: w.skylightRomanBackingSpacingCm || 80,
+      skylightRomanIncludeHangers: Boolean(w.skylightRomanIncludeHangers ?? true),
+      skylightInstallArea: w.skylightInstallArea || 'jakarta',
       customFabricColor: w.colorHexSnapshot || null,
       notes: w.notes || '',
     });
@@ -514,6 +551,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 productId: itemId,
                 customFabricColor: null,
               }));
@@ -531,6 +569,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: fabricCode || '',
@@ -551,6 +590,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: 'Serge Ferrari',
@@ -583,6 +623,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 verticalRowId: rowId,
                 verticalSystemId: systemId,
                 verticalSlatSize: slatSize,
@@ -604,6 +645,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 venetianVariantId: variantId,
                 venetianColorCombo: colorCombo,
                 customFabricColor: null,
@@ -623,6 +665,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 woodenVariantId: variantId,
                 woodenUpgradeBox35: false,
                 customFabricColor: null,
@@ -646,6 +689,7 @@ export default function App() {
                 useZebraMatrix: true,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 zebraFamily: family,
                 zebraRowId: rowId,
                 zebraSystemId: systemId,
@@ -670,6 +714,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: true,
                 usePvcStripMatrix: false,
+                useSkylightMatrix: false,
                 monsoonMode: mode,
                 monsoonWireId: mode === 'grid' ? 'none' : 'ss_2.0',
                 monsoonAnchorId: mode === 'grid' ? 'none' : 'span_6',
@@ -697,6 +742,7 @@ export default function App() {
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
                 usePvcStripMatrix: true,
+                useSkylightMatrix: false,
                 pvcStripModel: model,
                 widthCm: sampleWidthCm ?? prev.widthCm,
                 heightCm: sampleHeightCm ?? prev.heightCm,
@@ -705,6 +751,33 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('SharpPoint PVC Strip Curtain dimuat ke kalkulator.');
+            }}
+            onPickSkylightMatrix={(
+              model: SkylightModel,
+              widthCm: number,
+              lengthCm: number
+            ) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                isRollerOutdoor: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
+                useSkylightMatrix: true,
+                skylightModel: model,
+                widthCm,
+                heightCm: lengthCm,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify(
+                `SharpPoint Skylight ${model === 'roman' ? 'Roman' : 'Flat'} dimuat ke kalkulator.`
+              );
             }}
           />
         )}
