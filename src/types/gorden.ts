@@ -289,6 +289,30 @@ export type SkylightWireId = 'none' | 'double_2.0' | 'double_2.5';
 export type SkylightTubeId = 'none' | '50mm' | '65mm' | '78mm' | '90mm' | '120mm';
 export type SkylightBottomRailId = 'none' | 'heavy_duty' | 'peredam' | 'pulling';
 
+/* ---------- SharpPoint Jipproll (Hal. 5) ---------- */
+export type JipprollModel = '110' | '120';
+export type JipprollOperation = 'manual' | 'motorized';
+export type JipprollStickId = 'none' | '100cm' | '150cm';
+
+/* ---------- SharpPoint Hospital & Hotel Track / H&H (Hal. 22 & 23) ---------- */
+export type HnhProfileId = 'low_profile' | 'high_profile' | 'silent_pvc' | 'curvo';
+export type HnhTrackShape = 'straight' | 'l_type' | 'u_type';
+export type HnhCurvedRailId = 'none' | 'r45' | 'r90';
+export type HnhPipeId = 'none' | '35_60' | '55_100' | '75_140';
+export type HnhFabricMode = 'none' | 'home_curtain' | 'hospital_custom';
+
+/* ---------- SharpPoint Awnings (Hal. 38) ---------- */
+export type AwningOperation = 'manual' | 'motorized';
+export type AwningValanceStyle = 'wave' | 'straight';
+export type AwningBracketCeilingId = 'none' | 'big' | 'small';
+export type AwningArmId = 'none' | '1.5m' | '2.0m' | '2.5m' | '3.0m' | '3.5m' | '4.0m';
+
+/* ---------- SharpPoint Kanopi Lipat & Permanen (Hal. 36 & 37) ---------- */
+export type KanopiKind = 'lipat' | 'permanen';
+export type KanopiLipatModel = 'lengkung' | 'standart';
+export type KanopiPermanenModel = 1 | 2 | 3 | 4 | 5 | 6;
+export type KanopiFrameMaterial = 'aluminium' | 'alu_knockdown' | 'besi';
+
 export interface MonsoonGridColumn {
   id: MonsoonBackingColId;
   label: string;
@@ -440,6 +464,58 @@ export interface WindowItem {
   skylightRomanBackingSpacingCm?: number;
   skylightRomanIncludeHangers?: boolean;
   skylightInstallArea?: SkylightInstallArea;
+  // Jipproll 110 & 120 metadata
+  useJipprollMatrix?: boolean;
+  jipprollModel?: JipprollModel;
+  jipprollOperation?: JipprollOperation;
+  jipprollStickId?: JipprollStickId;
+  jipprollFabricRowId?: string;
+  jipprollMotorId?: string;
+  jipprollControllerId?: string;
+  jipprollIncludeTube78?: boolean;
+  // Hospital & Hotel Track (H&H) metadata
+  useHnhMatrix?: boolean;
+  hnhProfileId?: HnhProfileId;
+  hnhShape?: HnhTrackShape;
+  hnhSideDepthCm?: number; // Panjang sisi belokan untuk L (1 sisi) atau U (2 sisi)
+  hnhCurvedRailId?: HnhCurvedRailId;
+  hnhCurvedQty?: number;
+  hnhPipeId?: HnhPipeId;
+  hnhPipeQty?: number;
+  hnhSeamlessBendQty?: number;
+  hnhIncludeMasterCarrier?: boolean;
+  hnhIncludeGCarrier?: boolean;
+  hnhIncludeWallU?: boolean;
+  hnhIncludeJointInside?: boolean;
+  hnhIncludeCurvedConnector?: boolean;
+  hnhFabricMode?: HnhFabricMode;
+  hnhHomeCatalogId?: string;
+  hnhCustomFabricPricePerM?: number;
+  hnhPleatRatio?: number;
+  hnhIncludeSewing?: boolean;
+  // Awning (Hal. 38) metadata
+  useAwningMatrix?: boolean;
+  awningOperation?: AwningOperation;
+  awningMotorId?: string;
+  awningIncludeBoxCover?: boolean;
+  awningBracketBoxQty?: number;
+  awningIncludeEndCap?: boolean;
+  awningBracketCeilingId?: AwningBracketCeilingId;
+  awningBracketCeilingQty?: number;
+  awningCentralWheelQty?: number;
+  awningExtraArmId?: AwningArmId;
+  awningExtraArmQty?: number;
+  awningValanceStyle?: AwningValanceStyle;
+  awningStripedPattern?: boolean;
+  // Kanopi Lipat & Permanen (Hal. 36 & 37) metadata
+  useKanopiMatrix?: boolean;
+  kanopiKind?: KanopiKind;
+  kanopiLipatModel?: KanopiLipatModel;
+  kanopiPermanenModel?: KanopiPermanenModel;
+  kanopiFrameMaterial?: KanopiFrameMaterial;
+  kanopiSideHeightCm?: number; // A (Model 1-4) atau tinggi lengkung 1 (Model 5-6)
+  kanopiSlopeDepthCm?: number; // B miring/kedepan (Model 1-4) atau panjang 2 (Model 5-6)
+  kanopiPipingWhite?: boolean;
   notes: string;
   calc: CalculationResult;
 }

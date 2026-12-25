@@ -35,6 +35,22 @@ import {
   SkylightRomanOperation,
   SkylightTubeId,
   SkylightWireId,
+  JipprollModel,
+  JipprollOperation,
+  JipprollStickId,
+  HnhCurvedRailId,
+  HnhFabricMode,
+  HnhPipeId,
+  HnhProfileId,
+  HnhTrackShape,
+  AwningArmId,
+  AwningBracketCeilingId,
+  AwningOperation,
+  AwningValanceStyle,
+  KanopiFrameMaterial,
+  KanopiKind,
+  KanopiLipatModel,
+  KanopiPermanenModel,
   VenetianColorCombo,
   VenetianMotorOption,
   VerticalMotorOption,
@@ -46,6 +62,10 @@ import {
   ZebraSystemId,
 } from '../types/gorden';
 import {
+  calculateSharpPointAwning,
+  calculateSharpPointHnh,
+  calculateSharpPointKanopi,
+  calculateSharpPointJipproll,
   calculateSharpPointMonsoon,
   calculateSharpPointPvcStrip,
   calculateSharpPointRoller,
@@ -125,6 +145,40 @@ import {
   getSkylightRomanBackingCount,
   matchSkylightGridCell,
 } from '../data/skylightMatrix';
+import {
+  JIPPROLL_CONTROLLERS,
+  JIPPROLL_INSTALL_RATE_PER_M2_NETTO,
+  JIPPROLL_MODELS,
+  JIPPROLL_MOTORS,
+  JIPPROLL_STICKS,
+  JIPPROLL_TUBE_78_PER_METER,
+  getJipprollFabricOptions,
+} from '../data/jipprollMatrix';
+import {
+  HNH_COMMON_COMPONENTS,
+  HNH_PROFILES,
+  HNH_PROFILE_LIST,
+  HNH_SHAPES,
+  getHnhCurvedRailOptions,
+  getHnhPipeOptions,
+  getRecommendedHnhPipeCount,
+} from '../data/hnhMatrix';
+import {
+  AWNING_ARMS,
+  AWNING_CEILING_BRACKETS,
+  AWNING_COMPONENTS,
+  AWNING_MOTOR_PACKAGES,
+  matchAwningGridCell,
+} from '../data/awningMatrix';
+import {
+  KANOPI_COMMON,
+  KANOPI_FRAME_MATERIALS,
+  KANOPI_LIPAT_MODELS,
+  KANOPI_PERMANEN_MODELS,
+  computeKanopiPermanenVolumeM2,
+  getKanopiPermanenModel,
+  matchKanopiLipatCell,
+} from '../data/kanopiMatrix';
 import { WindowVisualizer } from './WindowVisualizer';
 import { CatalogSwatch } from './CatalogSwatch';
 
@@ -225,6 +279,58 @@ export interface CalculatorDraft {
   skylightRomanBackingSpacingCm: number;
   skylightRomanIncludeHangers: boolean;
   skylightInstallArea: SkylightInstallArea;
+  // SharpPoint Jipproll 110 & 120 fields
+  useJipprollMatrix: boolean;
+  jipprollModel: JipprollModel;
+  jipprollOperation: JipprollOperation;
+  jipprollStickId: JipprollStickId;
+  jipprollFabricRowId: string;
+  jipprollMotorId: string;
+  jipprollControllerId: string;
+  jipprollIncludeTube78: boolean;
+  // SharpPoint Hospital & Hotel Track (H&H) fields
+  useHnhMatrix: boolean;
+  hnhProfileId: HnhProfileId;
+  hnhShape: HnhTrackShape;
+  hnhSideDepthCm: number;
+  hnhCurvedRailId: HnhCurvedRailId;
+  hnhCurvedQty: number;
+  hnhPipeId: HnhPipeId;
+  hnhPipeQty: number;
+  hnhSeamlessBendQty: number;
+  hnhIncludeMasterCarrier: boolean;
+  hnhIncludeGCarrier: boolean;
+  hnhIncludeWallU: boolean;
+  hnhIncludeJointInside: boolean;
+  hnhIncludeCurvedConnector: boolean;
+  hnhFabricMode: HnhFabricMode;
+  hnhHomeCatalogId: string;
+  hnhCustomFabricPricePerM: number;
+  hnhPleatRatio: number;
+  hnhIncludeSewing: boolean;
+  // SharpPoint Awnings (Hal. 38) fields
+  useAwningMatrix: boolean;
+  awningOperation: AwningOperation;
+  awningMotorId: string;
+  awningIncludeBoxCover: boolean;
+  awningBracketBoxQty: number;
+  awningIncludeEndCap: boolean;
+  awningBracketCeilingId: AwningBracketCeilingId;
+  awningBracketCeilingQty: number;
+  awningCentralWheelQty: number;
+  awningExtraArmId: AwningArmId;
+  awningExtraArmQty: number;
+  awningValanceStyle: AwningValanceStyle;
+  awningStripedPattern: boolean;
+  // SharpPoint Kanopi Lipat & Permanen (Hal. 36 & 37) fields
+  useKanopiMatrix: boolean;
+  kanopiKind: KanopiKind;
+  kanopiLipatModel: KanopiLipatModel;
+  kanopiPermanenModel: KanopiPermanenModel;
+  kanopiFrameMaterial: KanopiFrameMaterial;
+  kanopiSideHeightCm: number;
+  kanopiSlopeDepthCm: number;
+  kanopiPipingWhite: boolean;
   customFabricColor?: string | null;
   notes: string;
 }
@@ -426,7 +532,104 @@ export function CalculatorView({
     !draft.useZebraMatrix &&
     !draft.useMonsoonMatrix &&
     !draft.usePvcStripMatrix &&
+    !draft.useJipprollMatrix &&
     draft.useSkylightMatrix;
+  const isJipprollMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    !draft.useSkylightMatrix &&
+    !draft.useHnhMatrix &&
+    draft.useJipprollMatrix;
+  const isHnhMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    !draft.useSkylightMatrix &&
+    !draft.useJipprollMatrix &&
+    !draft.useAwningMatrix &&
+    draft.useHnhMatrix;
+  const isAwningMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    !draft.useSkylightMatrix &&
+    !draft.useJipprollMatrix &&
+    !draft.useHnhMatrix &&
+    !draft.useKanopiMatrix &&
+    draft.useAwningMatrix;
+  const isKanopiMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    !draft.useSkylightMatrix &&
+    !draft.useJipprollMatrix &&
+    !draft.useHnhMatrix &&
+    !draft.useAwningMatrix &&
+    draft.useKanopiMatrix;
+  const kanopiLipatMatch = useMemo(
+    () => matchKanopiLipatCell(draft.widthCm, draft.heightCm),
+    [draft.widthCm, draft.heightCm]
+  );
+  const kanopiPermanenModel = getKanopiPermanenModel(draft.kanopiPermanenModel);
+  const kanopiPermanenVol = useMemo(
+    () =>
+      computeKanopiPermanenVolumeM2(
+        draft.kanopiPermanenModel,
+        draft.widthCm,
+        draft.kanopiSideHeightCm,
+        draft.kanopiSlopeDepthCm
+      ),
+    [draft.kanopiPermanenModel, draft.widthCm, draft.kanopiSideHeightCm, draft.kanopiSlopeDepthCm]
+  );
+  const kanopiFrameSpec =
+    KANOPI_FRAME_MATERIALS.find((f) => f.id === draft.kanopiFrameMaterial) ||
+    KANOPI_FRAME_MATERIALS[0];
+  const awningMatch = useMemo(
+    () => matchAwningGridCell(draft.widthCm, draft.heightCm),
+    [draft.widthCm, draft.heightCm]
+  );
+  const hnhProfile = HNH_PROFILES[draft.hnhProfileId];
+  const hnhHomeCatalogList = useMemo(
+    () => catalog.filter((c) => c.category === 'gorden' || c.category === 'vitrase'),
+    [catalog]
+  );
+  const hnhHomeProduct = useMemo(
+    () =>
+      hnhHomeCatalogList.find((c) => c.id === draft.hnhHomeCatalogId) ||
+      hnhHomeCatalogList[0] ||
+      selectedProduct,
+    [hnhHomeCatalogList, draft.hnhHomeCatalogId, selectedProduct]
+  );
+  const hnhSideCount = draft.hnhShape === 'u_type' ? 2 : draft.hnhShape === 'l_type' ? 1 : 0;
+  const hnhTotalTrackM =
+    Math.max(HNH_COMMON_COMPONENTS.minChargeWidthCm, draft.widthCm + draft.hnhSideDepthCm * hnhSideCount) /
+    100;
+  const jipprollSpec = JIPPROLL_MODELS[draft.jipprollModel];
+  const jipprollFabricOptions = useMemo(() => getJipprollFabricOptions(), []);
+  const jipprollFabric =
+    jipprollFabricOptions.find((f) => f.id === draft.jipprollFabricRowId) ||
+    jipprollFabricOptions[0];
+  const jipprollTube78Forced = Boolean(
+    jipprollSpec.tube78RequiredAboveWidthCm &&
+      draft.widthCm > jipprollSpec.tube78RequiredAboveWidthCm
+  );
   const skylightMatch = useMemo(
     () => matchSkylightGridCell(draft.skylightModel, draft.widthCm, draft.heightCm),
     [draft.skylightModel, draft.widthCm, draft.heightCm]
@@ -451,7 +654,11 @@ export function CalculatorView({
     isZebraMode ||
     isMonsoonMode ||
     isPvcStripMode ||
-    isSkylightMode;
+    isSkylightMode ||
+    isJipprollMode ||
+    isHnhMode ||
+    isAwningMode ||
+    isKanopiMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -635,6 +842,78 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isJipprollMode) {
+      return {
+        id: `jipproll-${draft.jipprollModel}`,
+        code: `JP${draft.jipprollModel}`,
+        name: jipprollSpec.name,
+        category: 'roller',
+        unit: 'm2',
+        costPrice: applyDiscount(
+          jipprollSpec.formulaWidthRate,
+          settings.rollerDealerDiscountPct
+        ),
+        sellPrice: applyDiscount(
+          jipprollSpec.formulaWidthRate,
+          settings.rollerClientDiscountPct
+        ),
+        colorHex: jipprollFabric.colorHex,
+        opacityLevel: 'Blackout',
+        inStock: true,
+      };
+    }
+    if (isHnhMode) {
+      return {
+        id: `hnh-${draft.hnhProfileId}`,
+        code: 'HNH',
+        name: hnhProfile.name,
+        category: 'gorden',
+        unit: 'meter',
+        costPrice: applyDiscount(hnhProfile.pricePerMeter, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(hnhProfile.pricePerMeter, settings.rollerClientDiscountPct),
+        colorHex:
+          draft.hnhFabricMode === 'home_curtain'
+            ? hnhHomeProduct.colorHex
+            : '#E9C9B3',
+        opacityLevel: 'Dimout',
+        inStock: true,
+      };
+    }
+    if (isAwningMode) {
+      return {
+        id: 'awning-sp',
+        code: 'AWN',
+        name: `SharpPoint Awning (${awningMatch.row.widthLabel} × ${awningMatch.col.label})`,
+        category: 'roller',
+        unit: 'm2',
+        costPrice: applyDiscount(awningMatch.price, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(awningMatch.price, settings.rollerClientDiscountPct),
+        colorHex: draft.customFabricColor || '#EAB308',
+        opacityLevel: 'Sunscreen',
+        inStock: true,
+      };
+    }
+    if (isKanopiMode) {
+      const rawRate =
+        draft.kanopiKind === 'lipat'
+          ? kanopiLipatMatch.price
+          : kanopiPermanenModel.pricesPerM2[kanopiFrameSpec.id];
+      return {
+        id: `kanopi-${draft.kanopiKind}`,
+        code: 'KNP',
+        name:
+          draft.kanopiKind === 'lipat'
+            ? `Kanopi Lipat ${draft.kanopiLipatModel === 'lengkung' ? 'Lengkung' : 'Standart'}`
+            : `Kanopi Permanen ${kanopiPermanenModel.shortName}`,
+        category: 'roller',
+        unit: 'm2',
+        costPrice: applyDiscount(rawRate, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(rawRate, settings.rollerClientDiscountPct),
+        colorHex: draft.customFabricColor || '#008C6A',
+        opacityLevel: 'Sunscreen',
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
@@ -646,6 +925,29 @@ export function CalculatorView({
     isMonsoonMode,
     isPvcStripMode,
     isSkylightMode,
+    isJipprollMode,
+    isHnhMode,
+    isAwningMode,
+    isKanopiMode,
+    draft.kanopiKind,
+    draft.kanopiLipatModel,
+    kanopiLipatMatch.price,
+    kanopiPermanenModel.shortName,
+    kanopiPermanenModel.pricesPerM2,
+    kanopiFrameSpec.id,
+    awningMatch.price,
+    awningMatch.row.widthLabel,
+    awningMatch.col.label,
+    draft.customFabricColor,
+    hnhProfile.name,
+    hnhProfile.pricePerMeter,
+    draft.hnhProfileId,
+    draft.hnhFabricMode,
+    hnhHomeProduct.colorHex,
+    jipprollSpec.name,
+    jipprollSpec.formulaWidthRate,
+    jipprollFabric.colorHex,
+    draft.jipprollModel,
     skylightMatch.price,
     skylightFabric.swatchHex,
     draft.skylightModel,
@@ -832,6 +1134,87 @@ export function CalculatorView({
         settings,
       });
     }
+    if (isJipprollMode) {
+      return calculateSharpPointJipproll({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        model: draft.jipprollModel,
+        operation: draft.jipprollOperation,
+        stickId: draft.jipprollStickId,
+        fabricRowId: draft.jipprollFabricRowId,
+        motorId: draft.jipprollMotorId,
+        controllerId: draft.jipprollControllerId,
+        includeTube78: draft.jipprollIncludeTube78,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
+    if (isHnhMode) {
+      return calculateSharpPointHnh({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        profileId: draft.hnhProfileId,
+        shape: draft.hnhShape,
+        sideDepthCm: draft.hnhSideDepthCm,
+        curvedRailId: draft.hnhCurvedRailId,
+        curvedQty: draft.hnhCurvedQty,
+        pipeId: draft.hnhPipeId,
+        pipeQty: draft.hnhPipeQty,
+        seamlessBendQty: draft.hnhSeamlessBendQty,
+        includeMasterCarrier: draft.hnhIncludeMasterCarrier,
+        includeGCarrier: draft.hnhIncludeGCarrier,
+        includeWallU: draft.hnhIncludeWallU,
+        includeJointInside: draft.hnhIncludeJointInside,
+        includeCurvedConnector: draft.hnhIncludeCurvedConnector,
+        fabricMode: draft.hnhFabricMode,
+        homeCurtainProduct: hnhHomeProduct,
+        customFabricPricePerM: draft.hnhCustomFabricPricePerM,
+        pleatRatio: draft.hnhPleatRatio,
+        includeSewing: draft.hnhIncludeSewing,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
+    if (isAwningMode) {
+      return calculateSharpPointAwning({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        operation: draft.awningOperation,
+        motorId: draft.awningMotorId,
+        includeBoxCover: draft.awningIncludeBoxCover,
+        bracketBoxQty: draft.awningBracketBoxQty,
+        includeEndCap: draft.awningIncludeEndCap,
+        bracketCeilingId: draft.awningBracketCeilingId,
+        bracketCeilingQty: draft.awningBracketCeilingQty,
+        centralWheelQty: draft.awningCentralWheelQty,
+        extraArmId: draft.awningExtraArmId,
+        extraArmQty: draft.awningExtraArmQty,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
+    if (isKanopiMode) {
+      return calculateSharpPointKanopi({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        kind: draft.kanopiKind,
+        lipatModel: draft.kanopiLipatModel,
+        permanenModel: draft.kanopiPermanenModel,
+        frameMaterial: draft.kanopiFrameMaterial,
+        sideHeightCm: draft.kanopiSideHeightCm,
+        slopeDepthCm: draft.kanopiSlopeDepthCm,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
     return calculateWindowItem({
       widthCm: draft.widthCm,
       heightCm: draft.heightCm,
@@ -858,6 +1241,11 @@ export function CalculatorView({
     isMonsoonMode,
     isPvcStripMode,
     isSkylightMode,
+    isJipprollMode,
+    isHnhMode,
+    isAwningMode,
+    isKanopiMode,
+    hnhHomeProduct,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
@@ -913,6 +1301,25 @@ export function CalculatorView({
     const skylightProductName = `SharpPoint Skylight ${
       draft.skylightModel === 'roman' ? 'Roman' : 'Flat'
     } (${skylightMatch.row.widthLabel} × ${skylightMatch.col.label})`;
+    const jipprollProductName = `SharpPoint ${jipprollSpec.name} (${
+      draft.jipprollOperation === 'motorized' ? 'Motorized' : 'Manual'
+    })`;
+    const hnhShapeTag =
+      draft.hnhShape === 'u_type'
+        ? 'U Type'
+        : draft.hnhShape === 'l_type'
+        ? 'L Type'
+        : 'Lurus';
+    const hnhProductName = `SharpPoint ${hnhProfile.shortName} H&H (${hnhShapeTag})`;
+    const awningProductName = `SharpPoint Awning (${awningMatch.row.widthLabel} × ${awningMatch.col.label} · ${
+      draft.awningOperation === 'motorized' ? 'Motorized' : 'Manual'
+    })`;
+    const kanopiProductName =
+      draft.kanopiKind === 'lipat'
+        ? `SharpPoint Kanopi Lipat ${
+            draft.kanopiLipatModel === 'lengkung' ? 'Lengkung' : 'Standart'
+          } (${kanopiLipatMatch.row.widthLabel} × ${kanopiLipatMatch.col.label})`
+        : `SharpPoint Kanopi Permanen ${kanopiPermanenModel.shortName} · ${kanopiFrameSpec.shortLabel}`;
 
     const windowItem: WindowItem = {
       id: draft.editingWindowId || `win-${Date.now()}`,
@@ -937,6 +1344,14 @@ export function CalculatorView({
         ? `pvc-strip-${draft.pvcStripModel}`
         : isSkylightMode
         ? `skylight-${draft.skylightModel}`
+        : isJipprollMode
+        ? `jipproll-${draft.jipprollModel}`
+        : isHnhMode
+        ? `hnh-${draft.hnhProfileId}`
+        : isAwningMode
+        ? 'awning-sp'
+        : isKanopiMode
+        ? `kanopi-${draft.kanopiKind}`
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -956,9 +1371,27 @@ export function CalculatorView({
         ? pvcStripProductName
         : isSkylightMode
         ? skylightProductName
+        : isJipprollMode
+        ? jipprollProductName
+        : isHnhMode
+        ? hnhProductName
+        : isAwningMode
+        ? awningProductName
+        : isKanopiMode
+        ? kanopiProductName
         : selectedProduct.name,
-      category: isRollerMode || isRollerOutdoorMode || isMonsoonMode || isPvcStripMode || isSkylightMode
+      category:
+        isRollerMode ||
+        isRollerOutdoorMode ||
+        isMonsoonMode ||
+        isPvcStripMode ||
+        isSkylightMode ||
+        isJipprollMode ||
+        isAwningMode ||
+        isKanopiMode
         ? 'roller'
+        : isHnhMode
+        ? 'gorden'
         : isVerticalMode
         ? 'vertical'
         : isVenetianMode
@@ -986,11 +1419,21 @@ export function CalculatorView({
           ? '#EDF6F9'
           : isSkylightMode
           ? skylightFabric.swatchHex
+          : isJipprollMode
+          ? jipprollFabric.colorHex
+          : isHnhMode
+          ? draft.hnhFabricMode === 'home_curtain'
+            ? hnhHomeProduct.colorHex
+            : '#E9C9B3'
+          : isAwningMode
+          ? '#EAB308'
+          : isKanopiMode
+          ? '#008C6A'
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
       railType: draft.railType,
-      includeRail: isCurtain ? draft.includeRail : false,
+      includeRail: isCurtain || isHnhMode ? (isHnhMode ? true : draft.includeRail) : false,
       includeSheer:
         !isAnyMatrixMode && selectedProduct.category === 'gorden' ? draft.includeSheer : false,
       sheerProductId:
@@ -1011,7 +1454,11 @@ export function CalculatorView({
         ? draft.rollerSystemId === 'cover_box'
         : isZebraMode
         ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
-        : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode || isPvcStripMode || isSkylightMode
+        : isJipprollMode
+        ? true
+        : isAwningMode
+        ? draft.awningIncludeBoxCover
+        : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode || isPvcStripMode || isSkylightMode || isHnhMode || isKanopiMode
         ? false
         : isBoxAllowed
         ? draft.includeBoxCover
@@ -1107,6 +1554,56 @@ export function CalculatorView({
         ? draft.skylightRomanIncludeHangers
         : undefined,
       skylightInstallArea: isSkylightMode ? draft.skylightInstallArea : undefined,
+      useJipprollMatrix: isJipprollMode,
+      jipprollModel: isJipprollMode ? draft.jipprollModel : undefined,
+      jipprollOperation: isJipprollMode ? draft.jipprollOperation : undefined,
+      jipprollStickId: isJipprollMode ? draft.jipprollStickId : undefined,
+      jipprollFabricRowId: isJipprollMode ? draft.jipprollFabricRowId : undefined,
+      jipprollMotorId: isJipprollMode ? draft.jipprollMotorId : undefined,
+      jipprollControllerId: isJipprollMode ? draft.jipprollControllerId : undefined,
+      jipprollIncludeTube78: isJipprollMode
+        ? draft.jipprollIncludeTube78 || jipprollTube78Forced
+        : undefined,
+      useHnhMatrix: isHnhMode,
+      hnhProfileId: isHnhMode ? draft.hnhProfileId : undefined,
+      hnhShape: isHnhMode ? draft.hnhShape : undefined,
+      hnhSideDepthCm: isHnhMode ? draft.hnhSideDepthCm : undefined,
+      hnhCurvedRailId: isHnhMode ? draft.hnhCurvedRailId : undefined,
+      hnhCurvedQty: isHnhMode ? draft.hnhCurvedQty : undefined,
+      hnhPipeId: isHnhMode ? draft.hnhPipeId : undefined,
+      hnhPipeQty: isHnhMode ? draft.hnhPipeQty : undefined,
+      hnhSeamlessBendQty: isHnhMode ? draft.hnhSeamlessBendQty : undefined,
+      hnhIncludeMasterCarrier: isHnhMode ? draft.hnhIncludeMasterCarrier : undefined,
+      hnhIncludeGCarrier: isHnhMode ? draft.hnhIncludeGCarrier : undefined,
+      hnhIncludeWallU: isHnhMode ? draft.hnhIncludeWallU : undefined,
+      hnhIncludeJointInside: isHnhMode ? draft.hnhIncludeJointInside : undefined,
+      hnhIncludeCurvedConnector: isHnhMode ? draft.hnhIncludeCurvedConnector : undefined,
+      hnhFabricMode: isHnhMode ? draft.hnhFabricMode : undefined,
+      hnhHomeCatalogId: isHnhMode ? draft.hnhHomeCatalogId : undefined,
+      hnhCustomFabricPricePerM: isHnhMode ? draft.hnhCustomFabricPricePerM : undefined,
+      hnhPleatRatio: isHnhMode ? draft.hnhPleatRatio : undefined,
+      hnhIncludeSewing: isHnhMode ? draft.hnhIncludeSewing : undefined,
+      useAwningMatrix: isAwningMode,
+      awningOperation: isAwningMode ? draft.awningOperation : undefined,
+      awningMotorId: isAwningMode ? draft.awningMotorId : undefined,
+      awningIncludeBoxCover: isAwningMode ? draft.awningIncludeBoxCover : undefined,
+      awningBracketBoxQty: isAwningMode ? draft.awningBracketBoxQty : undefined,
+      awningIncludeEndCap: isAwningMode ? draft.awningIncludeEndCap : undefined,
+      awningBracketCeilingId: isAwningMode ? draft.awningBracketCeilingId : undefined,
+      awningBracketCeilingQty: isAwningMode ? draft.awningBracketCeilingQty : undefined,
+      awningCentralWheelQty: isAwningMode ? draft.awningCentralWheelQty : undefined,
+      awningExtraArmId: isAwningMode ? draft.awningExtraArmId : undefined,
+      awningExtraArmQty: isAwningMode ? draft.awningExtraArmQty : undefined,
+      awningValanceStyle: isAwningMode ? draft.awningValanceStyle : undefined,
+      awningStripedPattern: isAwningMode ? draft.awningStripedPattern : undefined,
+      useKanopiMatrix: isKanopiMode,
+      kanopiKind: isKanopiMode ? draft.kanopiKind : undefined,
+      kanopiLipatModel: isKanopiMode ? draft.kanopiLipatModel : undefined,
+      kanopiPermanenModel: isKanopiMode ? draft.kanopiPermanenModel : undefined,
+      kanopiFrameMaterial: isKanopiMode ? draft.kanopiFrameMaterial : undefined,
+      kanopiSideHeightCm: isKanopiMode ? draft.kanopiSideHeightCm : undefined,
+      kanopiSlopeDepthCm: isKanopiMode ? draft.kanopiSlopeDepthCm : undefined,
+      kanopiPipingWhite: isKanopiMode ? draft.kanopiPipingWhite : undefined,
       notes: draft.notes.trim(),
       calc,
     };
@@ -1304,7 +1801,9 @@ export function CalculatorView({
               </div>
               <div>
                 <label htmlFor="height-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                  {isSkylightMode ? 'Panjang / Kedepan (cm)' : 'Tinggi (cm)'}
+                  {isSkylightMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat')
+                    ? 'Panjang / Kedepan (cm)'
+                    : 'Tinggi (cm)'}
                 </label>
                 <input
                   id="height-cm"
@@ -1386,6 +1885,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1410,6 +1913,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1434,6 +1941,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       rollerRowId: isSergeFerrariRow(selectedRollerRow)
                         ? selectedRollerRow.id
                         : 'sp-uv-s86',
@@ -1477,6 +1988,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1501,6 +2016,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1525,6 +2044,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1549,6 +2072,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1573,6 +2100,10 @@ export function CalculatorView({
                       useMonsoonMatrix: true,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1597,6 +2128,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: true,
                       useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1621,6 +2156,10 @@ export function CalculatorView({
                       useMonsoonMatrix: false,
                       usePvcStripMatrix: false,
                       useSkylightMatrix: true,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1631,6 +2170,118 @@ export function CalculatorView({
                   }`}
                 >
                   Skylight
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
+                      useJipprollMatrix: true,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isJipprollMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Jipproll
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: true,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isHnhMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  H&amp;H
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: true,
+                      useKanopiMatrix: false,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isAwningMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Awning
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isKanopiMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Kanopi
                 </button>
               </div>
             </div>
@@ -4213,6 +4864,1028 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+            ) : isJipprollMode ? (
+              <div className="space-y-4 text-xs">
+                {/* Model Picker: Jipproll 110 vs 120 */}
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1.5">
+                    Pilih Tipe Jipproll (Frame Keliling)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(['110', '120'] as JipprollModel[]).map((mId) => {
+                      const sp = JIPPROLL_MODELS[mId];
+                      const active = draft.jipprollModel === mId;
+                      return (
+                        <button
+                          key={mId}
+                          type="button"
+                          onClick={() => onChangeDraft({ jipprollModel: mId })}
+                          className={`p-3 rounded-lg border text-left transition-colors ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/[0.06] text-[#141921]'
+                              : 'border-[#E2E5EC] bg-white text-[#525B6B] hover:border-[#CBD2DC]'
+                          }`}
+                        >
+                          <div className="font-semibold text-sm text-[#141921]">
+                            {sp.name}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#1E5C53] mt-0.5 tabular-nums">
+                            L×{formatRupiah(applyDiscount(sp.formulaWidthRate, settings.rollerClientDiscountPct))}/m + T×{formatRupiah(applyDiscount(sp.formulaHeightRate, settings.rollerClientDiscountPct))}/m
+                          </div>
+                          <div className="text-[10px] text-[#525B6B] mt-1">
+                            Min {sp.minWidthCm / 100}×{sp.minHeightCm / 100} m ({sp.minVolM2} m²) · Maks {sp.maxWidthCm / 100}×{sp.maxHeightCm / 100} m
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Fabric Only Selection (Roller Blinds Matrix + Duralex Jipproll) */}
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">
+                    Kain / Fabric Only (Hal. Roller Blinds · Diskon {settings.rollerClientDiscountPct}%)
+                  </label>
+                  <select
+                    value={draft.jipprollFabricRowId}
+                    onChange={(e) => onChangeDraft({ jipprollFabricRowId: e.target.value })}
+                    className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  >
+                    {jipprollFabricOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                        {opt.pricePerM2 > 0
+                          ? ` — ${formatRupiah(applyDiscount(opt.pricePerM2, settings.rollerClientDiscountPct))}/m²`
+                          : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Operation Mode: Manual vs Motorized */}
+                <div className="p-3 rounded-lg bg-[#FAFBFC] border border-[#E2E5EC] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#141921]">Sistem Pengoperasian</span>
+                    <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                      {(
+                        [
+                          { id: 'manual', label: 'Manual' },
+                          { id: 'motorized', label: 'Motorized' },
+                        ] as { id: JipprollOperation; label: string }[]
+                      ).map((op) => (
+                        <button
+                          key={op.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ jipprollOperation: op.id })}
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors ${
+                            draft.jipprollOperation === op.id
+                              ? 'bg-white text-[#141921] shadow-xs'
+                              : 'text-[#525B6B]'
+                          }`}
+                        >
+                          {op.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {draft.jipprollOperation === 'manual' ? (
+                    jipprollSpec.supportsManualStick ? (
+                      <div>
+                        <label className="block font-medium text-[#525B6B] mb-1">
+                          Stick Manual (Diskon {settings.rollerClientDiscountPct}%)
+                        </label>
+                        <select
+                          value={draft.jipprollStickId}
+                          onChange={(e) =>
+                            onChangeDraft({ jipprollStickId: e.target.value as JipprollStickId })
+                          }
+                          className="w-full px-3 py-2 text-xs bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {JIPPROLL_STICKS.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                              {s.price > 0
+                                ? ` — ${formatRupiah(applyDiscount(s.price, settings.rollerClientDiscountPct))}`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-[#525B6B]">
+                        Jipproll 120 tidak mencantumkan opsi stick manual di brosur Hal. 5.
+                      </p>
+                    )
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-medium text-[#525B6B] mb-1">
+                          Motor ({`Diskon ${settings.rollerMotorizedClientDiscountPct}%`})
+                        </label>
+                        <select
+                          value={draft.jipprollMotorId}
+                          onChange={(e) => onChangeDraft({ jipprollMotorId: e.target.value })}
+                          className="w-full px-2.5 py-2 text-xs bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {JIPPROLL_MOTORS.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                              {m.pricePerUnit > 0
+                                ? ` — ${formatRupiah(applyDiscount(m.pricePerUnit, settings.rollerMotorizedClientDiscountPct))}`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-medium text-[#525B6B] mb-1">
+                          Remote / Controller ({`Diskon ${settings.rollerMotorizedClientDiscountPct}%`})
+                        </label>
+                        <select
+                          value={draft.jipprollControllerId}
+                          onChange={(e) => onChangeDraft({ jipprollControllerId: e.target.value })}
+                          className="w-full px-2.5 py-2 text-xs bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {JIPPROLL_CONTROLLERS.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label}
+                              {c.pricePerPcs > 0
+                                ? ` — ${formatRupiah(applyDiscount(c.pricePerPcs, settings.rollerMotorizedClientDiscountPct))}`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tube 78mm Upgrade */}
+                <label className="flex items-start gap-2.5 p-3 rounded-lg bg-[#FAFBFC] border border-[#E2E5EC] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.jipprollIncludeTube78 || jipprollTube78Forced}
+                    disabled={jipprollTube78Forced}
+                    onChange={(e) => onChangeDraft({ jipprollIncludeTube78: e.target.checked })}
+                    className="accent-[#1E5C53] w-4 h-4 mt-0.5 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#141921] flex flex-wrap items-center gap-1.5">
+                      <span>Upgrade 78 mm Tube + Crown</span>
+                      <span className="font-mono text-[#1E5C53]">
+                        {formatRupiah(applyDiscount(JIPPROLL_TUBE_78_PER_METER, settings.rollerClientDiscountPct))}/m¹
+                      </span>
+                      {jipprollTube78Forced && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">
+                          Wajib &gt; 4,5 m
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#525B6B] mt-0.5">
+                      Wajib otomatis untuk Jipproll 110 dengan lebar di atas 450 cm (4,5 m). Non-Motorized diskon {settings.rollerClientDiscountPct}%.
+                    </p>
+                  </div>
+                </label>
+
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : isHnhMode ? (
+              <div className="space-y-4 text-xs">
+                {/* Profile Picker */}
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1.5">
+                    Pilih Tipe Rel H&amp;H (Diskon Non-Motorized {settings.rollerClientDiscountPct}%)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {HNH_PROFILE_LIST.map((p) => {
+                      const active = draft.hnhProfileId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ hnhProfileId: p.id })}
+                          className={`p-2.5 rounded-lg border text-left transition-colors ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/[0.06] text-[#141921]'
+                              : 'border-[#E2E5EC] bg-white text-[#525B6B] hover:border-[#CBD2DC]'
+                          }`}
+                        >
+                          <div className="font-semibold text-[#141921] flex items-center justify-between gap-1">
+                            <span>{p.shortName}</span>
+                            <span className="text-[10px] font-mono text-[#525B6B]">Hal. {p.page}</span>
+                          </div>
+                          <div className="font-mono text-[11px] font-semibold text-[#1E5C53] mt-0.5 tabular-nums">
+                            {formatRupiah(applyDiscount(p.pricePerMeter, settings.rollerClientDiscountPct))}/m&apos;
+                          </div>
+                          <div className="text-[10px] text-[#525B6B]">
+                            {p.dimensions} · {p.hasBearing ? 'Bearing + PVC' : p.hasSilentStrip ? 'Silent PVC' : 'Standard'}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Shape & Side Return Length */}
+                <div className="p-3 rounded-lg bg-[#FAFBFC] border border-[#E2E5EC] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#141921]">Bentuk Denah Rel</span>
+                    <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                      {HNH_SHAPES.map((sh) => (
+                        <button
+                          key={sh.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeDraft({
+                              hnhShape: sh.id,
+                              hnhCurvedQty: sh.defaultCurvedQty,
+                              hnhCurvedRailId: sh.defaultCurvedQty > 0 ? (draft.hnhCurvedRailId === 'none' ? 'r45' : draft.hnhCurvedRailId) : 'none',
+                              hnhPipeQty: getRecommendedHnhPipeCount(
+                                (draft.widthCm + draft.hnhSideDepthCm * (sh.id === 'u_type' ? 2 : sh.id === 'l_type' ? 1 : 0)) / 100,
+                                sh.id
+                              ),
+                            })
+                          }
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors ${
+                            draft.hnhShape === sh.id
+                              ? 'bg-white text-[#141921] shadow-xs'
+                              : 'text-[#525B6B]'
+                          }`}
+                        >
+                          {sh.shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {draft.hnhShape !== 'straight' && (
+                      <div>
+                        <label className="block font-medium text-[#525B6B] mb-1">
+                          Panjang Sisi Belokan ({draft.hnhShape === 'u_type' ? '×2 sisi' : '×1 sisi'}) — cm
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={600}
+                          value={draft.hnhSideDepthCm}
+                          onChange={(e) => onChangeDraft({ hnhSideDepthCm: Number(e.target.value) })}
+                          className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                    <div className="flex items-end">
+                      <div className="text-[11px] text-[#334155] bg-white border border-[#E2E5EC] rounded-lg px-3 py-2 w-full">
+                        Total Rel Dihitung:{' '}
+                        <strong className="font-mono text-[#1E5C53]">
+                          {formatNumber(hnhTotalTrackM, 2)} m&apos;
+                        </strong>{' '}
+                        <span className="text-[#525B6B]">(min. 100 cm)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Curved Rail, Connecting Pipe & Custom Bending */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#525B6B] mb-1">
+                      Curved Rail (Sudut Lengkung)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={draft.hnhCurvedRailId}
+                        onChange={(e) =>
+                          onChangeDraft({ hnhCurvedRailId: e.target.value as HnhCurvedRailId })
+                        }
+                        className="flex-1 min-w-0 px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      >
+                        {getHnhCurvedRailOptions(draft.hnhProfileId).map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                            {opt.price > 0
+                              ? ` (${formatRupiah(applyDiscount(opt.price, settings.rollerClientDiscountPct))})`
+                              : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={draft.hnhCurvedQty}
+                        onChange={(e) => onChangeDraft({ hnhCurvedQty: Number(e.target.value) })}
+                        className="w-14 px-2 py-2 text-xs font-mono text-center bg-white border border-[#D4D8E1] rounded-lg"
+                        aria-label="Jumlah curved rail"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-medium text-[#525B6B] mb-1">
+                      Connecting Pipe (Tiang Gantung)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={draft.hnhPipeId}
+                        onChange={(e) =>
+                          onChangeDraft({ hnhPipeId: e.target.value as HnhPipeId })
+                        }
+                        className="flex-1 min-w-0 px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      >
+                        {getHnhPipeOptions(draft.hnhProfileId).map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                            {opt.price > 0
+                              ? ` (${formatRupiah(applyDiscount(opt.price, settings.rollerClientDiscountPct))})`
+                              : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={draft.hnhPipeQty}
+                        onChange={(e) => onChangeDraft({ hnhPipeQty: Number(e.target.value) })}
+                        className="w-14 px-2 py-2 text-xs font-mono text-center bg-white border border-[#D4D8E1] rounded-lg"
+                        aria-label="Jumlah connecting pipe"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Extra Hardware Checkboxes */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {[
+                    { key: 'hnhIncludeWallU', label: 'Wall "U" Bracket' },
+                    { key: 'hnhIncludeCurvedConnector', label: 'Curved Connector' },
+                    { key: 'hnhIncludeMasterCarrier', label: 'Master Carrier' },
+                    { key: 'hnhIncludeGCarrier', label: 'G Carrier' },
+                    { key: 'hnhIncludeJointInside', label: 'Joint Inside' },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex items-center gap-2 p-2 rounded-lg bg-[#FAFBFC] border border-[#E2E5EC] cursor-pointer text-[11px]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft[item.key as keyof CalculatorDraft])}
+                        onChange={(e) =>
+                          onChangeDraft({ [item.key]: e.target.checked } as Partial<CalculatorDraft>)
+                        }
+                        className="accent-[#1E5C53] w-3.5 h-3.5 shrink-0"
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </label>
+                  ))}
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#FAFBFC] border border-[#E2E5EC] text-[11px]">
+                    <span className="truncate flex-1">Lengkung 90°</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={draft.hnhSeamlessBendQty}
+                      onChange={(e) => onChangeDraft({ hnhSeamlessBendQty: Number(e.target.value) })}
+                      className="w-10 px-1 py-0.5 font-mono text-center bg-white border border-[#D4D8E1] rounded"
+                      aria-label="Jumlah titik lengkung 90 derajat tanpa sambungan"
+                    />
+                  </div>
+                </div>
+
+                {/* Fabric Mode (Ekonomis: Kain Gorden Rumah vs Kain RS vs Rel Saja) */}
+                <div className="p-3 rounded-lg bg-[#F0F7F6] border border-[#C6E2DE] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#141921]">Pilihan Kain Gorden Sekat</span>
+                    <div className="flex items-center gap-1 p-0.5 bg-white/80 rounded-md border border-[#C6E2DE]">
+                      {(
+                        [
+                          { id: 'home_curtain', label: 'Ekonomis (Gorden Rumah)' },
+                          { id: 'hospital_custom', label: 'Kain RS / Jaring' },
+                          { id: 'none', label: 'Rel Saja' },
+                        ] as { id: HnhFabricMode; label: string }[]
+                      ).map((fm) => (
+                        <button
+                          key={fm.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ hnhFabricMode: fm.id })}
+                          className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                            draft.hnhFabricMode === fm.id
+                              ? 'bg-[#1E5C53] text-white'
+                              : 'text-[#234E49] hover:text-[#141921]'
+                          }`}
+                        >
+                          {fm.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {draft.hnhFabricMode === 'home_curtain' && (
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] text-[#234E49]">
+                        Versi ekonomis menggunakan kain gorden rumah dari <strong>Katalog Umum</strong>.
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] font-medium text-[#234E49] mb-1">
+                            Pilih Kain Katalog Umum
+                          </label>
+                          <select
+                            value={hnhHomeProduct.id}
+                            onChange={(e) => onChangeDraft({ hnhHomeCatalogId: e.target.value })}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#C6E2DE] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                          >
+                            {hnhHomeCatalogList.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} — {formatRupiah(c.sellPrice)}/m
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-medium text-[#234E49] mb-1">
+                            Rasio Lipit
+                          </label>
+                          <select
+                            value={draft.hnhPleatRatio}
+                            onChange={(e) => onChangeDraft({ hnhPleatRatio: Number(e.target.value) })}
+                            className="w-full px-2 py-1.5 text-xs font-mono bg-white border border-[#C6E2DE] rounded-lg"
+                          >
+                            <option value={1.5}>1,5× (Flat)</option>
+                            <option value={1.8}>1,8× (Standar)</option>
+                            <option value={2.0}>2,0× (Penuh)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <label className="flex items-center gap-2 text-[11px] text-[#234E49] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draft.hnhIncludeSewing}
+                          onChange={(e) => onChangeDraft({ hnhIncludeSewing: e.target.checked })}
+                          className="accent-[#1E5C53] w-3.5 h-3.5"
+                        />
+                        <span>Termasuk Ongkos Jahit ({formatRupiah(settings.sewingSellPerMeter)}/m)</span>
+                      </label>
+                    </div>
+                  )}
+
+                  {draft.hnhFabricMode === 'hospital_custom' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-medium text-[#234E49] mb-1">
+                          Harga Kain RS / Anti-Bakteri (Rp / meter)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={5000}
+                          value={draft.hnhCustomFabricPricePerM}
+                          onChange={(e) =>
+                            onChangeDraft({ hnhCustomFabricPricePerM: Number(e.target.value) })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#C6E2DE] rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-[#234E49] mb-1">
+                          Rasio Lipit
+                        </label>
+                        <select
+                          value={draft.hnhPleatRatio}
+                          onChange={(e) => onChangeDraft({ hnhPleatRatio: Number(e.target.value) })}
+                          className="w-full px-2 py-1.5 text-xs font-mono bg-white border border-[#C6E2DE] rounded-lg"
+                        >
+                          <option value={1.3}>1,3× (Hemat)</option>
+                          <option value={1.5}>1,5× (Standar RS)</option>
+                          <option value={1.8}>1,8× (Rapat)</option>
+                        </select>
+                      </div>
+                      <label className="sm:col-span-3 flex items-center gap-2 text-[11px] text-[#234E49] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draft.hnhIncludeSewing}
+                          onChange={(e) => onChangeDraft({ hnhIncludeSewing: e.target.checked })}
+                          className="accent-[#1E5C53] w-3.5 h-3.5"
+                        />
+                        <span>Termasuk Ongkos Jahit ({formatRupiah(settings.sewingSellPerMeter)}/m)</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : isAwningMode ? (
+              <div className="space-y-4">
+                {/* Matched Tier Summary */}
+                <div className="p-3.5 rounded-lg bg-[#F7FAF9] border border-[#CBE0DC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-semibold text-[#141921]">
+                      Tier Matriks Awning (Hal. 38)
+                    </div>
+                    <div className="text-[#525B6B] mt-0.5 tabular-nums">
+                      Lebar {awningMatch.row.widthLabel} × Proyeksi {awningMatch.col.label}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[11px] text-[#525B6B]">
+                      Harga Jual (-{settings.rollerClientDiscountPct}%)
+                    </div>
+                    <div className="font-mono font-semibold text-[#1E5C53] tabular-nums">
+                      {formatRupiah(
+                        applyDiscount(awningMatch.price, settings.rollerClientDiscountPct)
+                      )}{' '}
+                      / set
+                    </div>
+                  </div>
+                </div>
+
+                {/* Operation Mode: Manual vs Motorized */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-[#141921]">
+                    Sistem Pengoperasian
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      {
+                        id: 'manual' as AwningOperation,
+                        title: 'Manual (Hand Crank)',
+                        sub: 'Standar bawaan set',
+                      },
+                      {
+                        id: 'motorized' as AwningOperation,
+                        title: 'Motorized System',
+                        sub: `Diskon -${settings.rollerMotorizedClientDiscountPct}%`,
+                      },
+                    ].map((op) => (
+                      <button
+                        key={op.id}
+                        type="button"
+                        onClick={() => onChangeDraft({ awningOperation: op.id })}
+                        className={`p-3 rounded-lg border text-left transition-colors ${
+                          draft.awningOperation === op.id
+                            ? 'border-[#1E5C53] bg-[#1E5C53]/[0.05]'
+                            : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold text-[#141921]">{op.title}</div>
+                        <div className="text-[11px] text-[#525B6B] mt-0.5">{op.sub}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Motor Package Selector */}
+                {draft.awningOperation === 'motorized' && (
+                  <div>
+                    <label
+                      htmlFor="awning-motor-select"
+                      className="block text-xs font-medium text-[#525B6B] mb-1.5"
+                    >
+                      Pilih Paket Motor (5 Pilihan — Diskon {settings.rollerMotorizedClientDiscountPct}%)
+                    </label>
+                    <select
+                      id="awning-motor-select"
+                      value={draft.awningMotorId}
+                      onChange={(e) => onChangeDraft({ awningMotorId: e.target.value })}
+                      className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                    >
+                      {AWNING_MOTOR_PACKAGES.map((pkg) => (
+                        <option key={pkg.id} value={pkg.id}>
+                          {pkg.title} —{' '}
+                          {formatRupiah(
+                            applyDiscount(
+                              pkg.pricePerSet,
+                              settings.rollerMotorizedClientDiscountPct
+                            )
+                          )}
+                          /set
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Cover Box / Flassing & Bracket Options */}
+                <div className="space-y-2.5 pt-2 border-t border-[#E2E5EC]">
+                  <div className="text-xs font-semibold text-[#141921]">
+                    Cover Box &amp; Komponen Tambahan (Diskon -{settings.rollerClientDiscountPct}%)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E2E5EC] bg-[#FAFBFC] cursor-pointer text-xs">
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={draft.awningIncludeBoxCover}
+                          onChange={(e) =>
+                            onChangeDraft({ awningIncludeBoxCover: e.target.checked })
+                          }
+                          className="accent-[#1E5C53] w-4 h-4"
+                        />
+                        <span className="font-medium text-[#141921]">
+                          Flassing / Cover Box
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-[#525B6B]">
+                        {formatRupiah(
+                          applyDiscount(
+                            AWNING_COMPONENTS.flassingCoverBoxPerMeter,
+                            settings.rollerClientDiscountPct
+                          )
+                        )}
+                        /m¹
+                      </span>
+                    </label>
+
+                    <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E2E5EC] bg-[#FAFBFC] cursor-pointer text-xs">
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={draft.awningIncludeEndCap}
+                          onChange={(e) =>
+                            onChangeDraft({ awningIncludeEndCap: e.target.checked })
+                          }
+                          className="accent-[#1E5C53] w-4 h-4"
+                        />
+                        <span className="font-medium text-[#141921]">
+                          End Cap Box Cover (2 pcs)
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-[#525B6B]">
+                        {formatRupiah(
+                          applyDiscount(
+                            AWNING_COMPONENTS.endCapBoxCoverPerPcs * 2,
+                            settings.rollerClientDiscountPct
+                          )
+                        )}
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div>
+                      <label className="block text-[11px] text-[#525B6B] mb-1">
+                        Bracket Box (pcs)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={draft.awningBracketBoxQty}
+                        onChange={(e) =>
+                          onChangeDraft({
+                            awningBracketBoxQty: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#525B6B] mb-1">
+                        Central Wheel (pcs)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={10}
+                        value={draft.awningCentralWheelQty}
+                        onChange={(e) =>
+                          onChangeDraft({
+                            awningCentralWheelQty: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      />
+                    </div>
+                    <div className="col-span-2 grid grid-cols-3 gap-2">
+                      <div className="col-span-2">
+                        <label className="block text-[11px] text-[#525B6B] mb-1">
+                          Bracket Ceiling
+                        </label>
+                        <select
+                          value={draft.awningBracketCeilingId}
+                          onChange={(e) =>
+                            onChangeDraft({
+                              awningBracketCeilingId: e.target.value as AwningBracketCeilingId,
+                            })
+                          }
+                          className="w-full px-2 py-1.5 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {AWNING_CEILING_BRACKETS.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-[#525B6B] mb-1">Qty</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={20}
+                          value={draft.awningBracketCeilingQty}
+                          onChange={(e) =>
+                            onChangeDraft({
+                              awningBracketCeilingQty: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                          className="w-full px-2 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Extra Arms */}
+                  <div className="grid grid-cols-3 gap-2.5 text-xs">
+                    <div className="col-span-2">
+                      <label className="block text-[11px] text-[#525B6B] mb-1">
+                        Extra Folding Arm (sepasang)
+                      </label>
+                      <select
+                        value={draft.awningExtraArmId}
+                        onChange={(e) => {
+                          const nextArm = e.target.value as AwningArmId;
+                          onChangeDraft({
+                            awningExtraArmId: nextArm,
+                            awningExtraArmQty:
+                              nextArm !== 'none' && draft.awningExtraArmQty === 0
+                                ? 1
+                                : draft.awningExtraArmQty,
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      >
+                        {AWNING_ARMS.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.label}
+                            {a.pricePerPair > 0
+                              ? ` — ${formatRupiah(
+                                  applyDiscount(
+                                    a.pricePerPair,
+                                    settings.rollerClientDiscountPct
+                                  )
+                                )}`
+                              : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#525B6B] mb-1">
+                        Jml Pasang
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={10}
+                        value={draft.awningExtraArmQty}
+                        onChange={(e) =>
+                          onChangeDraft({
+                            awningExtraArmQty: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : isKanopiMode ? (
+              <div className="space-y-4">
+                {/* Jenis Kanopi: Lipat (Hal. 36) vs Permanen (Hal. 37) */}
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    {
+                      id: 'lipat' as KanopiKind,
+                      title: 'Kanopi Lipat (Hal. 36)',
+                      sub: 'Matriks set · Bisa dilipat',
+                    },
+                    {
+                      id: 'permanen' as KanopiKind,
+                      title: 'Kanopi Permanen (Hal. 37)',
+                      sub: '6 model · Hitung per m²',
+                    },
+                  ].map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => onChangeDraft({ kanopiKind: k.id })}
+                      className={`p-3 rounded-lg border text-left transition-colors ${
+                        draft.kanopiKind === k.id
+                          ? 'border-[#1E5C53] bg-[#1E5C53]/[0.05]'
+                          : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-[#141921]">{k.title}</div>
+                      <div className="text-[11px] text-[#525B6B] mt-0.5">{k.sub}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {draft.kanopiKind === 'lipat' ? (
+                  <>
+                    {/* Model Kanopi Lipat */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {KANOPI_LIPAT_MODELS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ kanopiLipatModel: m.id })}
+                          className={`p-2.5 rounded-lg border text-left text-xs transition-colors ${
+                            draft.kanopiLipatModel === m.id
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/[0.05] text-[#1E5C53] font-semibold'
+                              : 'border-[#E2E5EC] bg-white text-[#525B6B]'
+                          }`}
+                        >
+                          {m.name}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Matched Tier Summary */}
+                    <div className="p-3.5 rounded-lg bg-[#F7FAF9] border border-[#CBE0DC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <div className="font-semibold text-[#141921]">
+                          Tier Matriks Kanopi Lipat (Hal. 36)
+                        </div>
+                        <div className="text-[#525B6B] mt-0.5 tabular-nums">
+                          Lebar {kanopiLipatMatch.row.widthLabel} × Depan {kanopiLipatMatch.col.label}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[11px] text-[#525B6B]">
+                          Harga Jual (-{settings.rollerClientDiscountPct}%)
+                        </div>
+                        <div className="font-mono font-semibold text-[#1E5C53] tabular-nums">
+                          {formatRupiah(
+                            applyDiscount(kanopiLipatMatch.price, settings.rollerClientDiscountPct)
+                          )}{' '}
+                          / set
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  /* Kanopi Permanen Controls */
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                        Model Kanopi Permanen (6 Pilihan)
+                      </label>
+                      <select
+                        value={draft.kanopiPermanenModel}
+                        onChange={(e) =>
+                          onChangeDraft({
+                            kanopiPermanenModel: Number(e.target.value) as KanopiPermanenModel,
+                          })
+                        }
+                        className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                      >
+                        {KANOPI_PERMANEN_MODELS.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} — Rumus {m.formulaLabel}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                        Material Rangka (Diskon -{settings.rollerClientDiscountPct}%)
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {KANOPI_FRAME_MATERIALS.map((fm) => (
+                          <button
+                            key={fm.id}
+                            type="button"
+                            onClick={() => onChangeDraft({ kanopiFrameMaterial: fm.id })}
+                            className={`p-2.5 rounded-lg border text-left transition-colors ${
+                              draft.kanopiFrameMaterial === fm.id
+                                ? 'border-[#1E5C53] bg-[#1E5C53]/[0.05]'
+                                : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold text-[#141921]">
+                              {fm.shortLabel}
+                            </div>
+                            <div className="text-[10px] text-[#525B6B]">{fm.spec}</div>
+                            <div className="font-mono text-[11px] font-semibold text-[#1E5C53] mt-1 tabular-nums">
+                              {formatRupiah(
+                                applyDiscount(
+                                  kanopiPermanenModel.pricesPerM2[fm.id],
+                                  settings.rollerClientDiscountPct
+                                )
+                              )}
+                              /m²
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block text-[11px] text-[#525B6B] mb-1">
+                          {kanopiPermanenModel.formulaType === 'standard'
+                            ? 'Tinggi Sisi — A (cm)'
+                            : 'Tinggi Busur — 1 (cm)'}
+                        </label>
+                        <input
+                          type="number"
+                          min={20}
+                          max={600}
+                          value={draft.kanopiSideHeightCm || ''}
+                          onChange={(e) =>
+                            onChangeDraft({
+                              kanopiSideHeightCm: Math.max(10, Number(e.target.value) || 0),
+                            })
+                          }
+                          className="w-full px-3 py-2 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-[#525B6B] mb-1">
+                          {kanopiPermanenModel.formulaType === 'standard'
+                            ? 'Miring / Kedepan — B (cm)'
+                            : 'Panjang Atas / Bentang — 2 (cm)'}
+                        </label>
+                        <input
+                          type="number"
+                          min={20}
+                          max={800}
+                          value={draft.kanopiSlopeDepthCm || ''}
+                          onChange={(e) =>
+                            onChangeDraft({
+                              kanopiSlopeDepthCm: Math.max(10, Number(e.target.value) || 0),
+                            })
+                          }
+                          className="w-full px-3 py-2 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-[#F7FAF9] border border-[#CBE0DC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <div className="font-semibold text-[#141921]">
+                          Volume {kanopiPermanenModel.formulaLabel}
+                        </div>
+                        <div className="text-[11px] text-[#525B6B]">
+                          Hitung aktual: {formatNumber(kanopiPermanenVol.rawVolumeM2, 2)} m² · Min. order 6,00 m²
+                        </div>
+                      </div>
+                      <div className="font-mono font-semibold text-[#1E5C53] tabular-nums">
+                        {formatNumber(kanopiPermanenVol.billedVolumeM2, 2)} m² / unit
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="text-[11px] text-[#525B6B]">
+                  Bahan: <strong className="text-[#141921]">{KANOPI_COMMON.fabricNote}</strong>
+                </div>
+
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -4421,6 +6094,14 @@ export function CalculatorView({
                         ? `${formatRupiah(MONSOON_ADDONS.installPerSetNetto)}/set`
                         : isPvcStripMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(PVC_STRIP_PRICES.installRatePerM2Netto)}/m² (min. ${PVC_STRIP_PRICES.installMinM2} m²)`
+                        : isJipprollMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(JIPPROLL_INSTALL_RATE_PER_M2_NETTO)}/m² (min. ${jipprollSpec.minInstallVolM2} m² netto)`
+                        : isHnhMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(HNH_COMMON_COMPONENTS.installRatePerMNetto)}/m' (min. ${HNH_COMMON_COMPONENTS.installMinM} m' netto)`
+                        : isAwningMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(AWNING_COMPONENTS.installRatePerM2Netto)}/m² (min. ${AWNING_COMPONENTS.installMinM2} m² netto)`
+                        : isKanopiMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(KANOPI_COMMON.installRatePerM2Netto)}/m² (min. ${KANOPI_COMMON.installMinM2} m² netto)`
                         : isAnyMatrixMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(settings.rollerInstallRatePerM2)}/m²`
                         : `${formatRupiah(settings.installFeePerUnit)}/unit`})
@@ -4589,6 +6270,73 @@ export function CalculatorView({
                   draft.skylightRomanOperation === 'motorized'
                 : undefined
             }
+            isJipproll={isJipprollMode}
+            jipprollModel={isJipprollMode ? draft.jipprollModel : undefined}
+            onChangeJipprollModel={
+              isJipprollMode
+                ? (model) => onChangeDraft({ jipprollModel: model })
+                : undefined
+            }
+            jipprollIsMotorized={
+              isJipprollMode ? draft.jipprollOperation === 'motorized' : undefined
+            }
+            isHnh={isHnhMode}
+            hnhShape={isHnhMode ? draft.hnhShape : undefined}
+            onChangeHnhShape={
+              isHnhMode
+                ? (shape) =>
+                    onChangeDraft({
+                      hnhShape: shape,
+                      hnhCurvedQty: shape === 'u_type' ? 2 : shape === 'l_type' ? 1 : 0,
+                      hnhCurvedRailId:
+                        shape === 'straight'
+                          ? 'none'
+                          : draft.hnhCurvedRailId === 'none'
+                          ? 'r45'
+                          : draft.hnhCurvedRailId,
+                    })
+                : undefined
+            }
+            hnhProfileLabel={isHnhMode ? hnhProfile.shortName : undefined}
+            hnhHasMeshTop={
+              isHnhMode ? draft.hnhFabricMode === 'hospital_custom' : undefined
+            }
+            hnhSideDepthCm={
+              isHnhMode && draft.hnhShape !== 'straight' ? draft.hnhSideDepthCm : undefined
+            }
+            hnhHasPipes={
+              isHnhMode ? draft.hnhPipeId !== 'none' && draft.hnhPipeQty > 0 : undefined
+            }
+            isAwning={isAwningMode}
+            awningValanceStyle={isAwningMode ? draft.awningValanceStyle : undefined}
+            onChangeAwningValanceStyle={
+              isAwningMode ? (s) => onChangeDraft({ awningValanceStyle: s }) : undefined
+            }
+            awningStriped={isAwningMode ? draft.awningStripedPattern : undefined}
+            onChangeAwningStriped={
+              isAwningMode ? (v) => onChangeDraft({ awningStripedPattern: v }) : undefined
+            }
+            awningHasBoxCover={isAwningMode ? draft.awningIncludeBoxCover : undefined}
+            awningIsMotorized={
+              isAwningMode ? draft.awningOperation === 'motorized' : undefined
+            }
+            isKanopi={isKanopiMode}
+            kanopiKind={isKanopiMode ? draft.kanopiKind : undefined}
+            kanopiLipatModel={isKanopiMode ? draft.kanopiLipatModel : undefined}
+            onChangeKanopiLipatModel={
+              isKanopiMode ? (m) => onChangeDraft({ kanopiLipatModel: m }) : undefined
+            }
+            kanopiPermanenModel={isKanopiMode ? draft.kanopiPermanenModel : undefined}
+            onChangeKanopiPermanenModel={
+              isKanopiMode ? (m) => onChangeDraft({ kanopiPermanenModel: m }) : undefined
+            }
+            kanopiFrameLabel={isKanopiMode ? kanopiFrameSpec.shortLabel : undefined}
+            kanopiPipingWhite={isKanopiMode ? draft.kanopiPipingWhite : undefined}
+            onChangeKanopiPipingWhite={
+              isKanopiMode ? (v) => onChangeDraft({ kanopiPipingWhite: v }) : undefined
+            }
+            kanopiSideHeightCm={isKanopiMode ? draft.kanopiSideHeightCm : undefined}
+            kanopiSlopeDepthCm={isKanopiMode ? draft.kanopiSlopeDepthCm : undefined}
             venetianColorCombo={
               isVenetianMode ? draft.venetianColorCombo : undefined
             }
@@ -4639,13 +6387,27 @@ export function CalculatorView({
                     ? 'PVC Strip Curtain'
                     : isSkylightMode
                     ? `Skylight ${draft.skylightModel === 'roman' ? 'Roman' : 'Flat'}`
+                    : isJipprollMode
+                    ? jipprollSpec.name
+                    : isHnhMode
+                    ? draft.hnhFabricMode === 'none'
+                      ? 'Kain (Rel Saja)'
+                      : draft.hnhFabricMode === 'home_curtain'
+                      ? 'Kain Gorden Rumah'
+                      : 'Kain RS / Jaring'
+                    : isAwningMode
+                    ? 'Awning Retractable'
+                    : isKanopiMode
+                    ? draft.kanopiKind === 'lipat'
+                      ? 'Kanopi Lipat'
+                      : 'Kanopi Permanen'
                     : 'Material Blinds'}{' '}
-                  ({formatNumber(calc.billingQty, isCurtain ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode ? 0 : 2)}{' '}
+                  ({formatNumber(calc.billingQty, isCurtain || isHnhMode ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat') ? 0 : 2)}{' '}
                   {isCurtain
                     ? 'm'
-                    : isPvcStripMode
+                    : isPvcStripMode || isHnhMode
                     ? 'm¹'
-                    : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode
+                    : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat')
                     ? 'set'
                     : isRollerMode &&
                       selectedRollerRow.isSystemOnly &&

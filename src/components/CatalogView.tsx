@@ -14,6 +14,12 @@ import {
   MonsoonMode,
   PvcStripModel,
   SkylightModel,
+  JipprollModel,
+  HnhProfileId,
+  HnhTrackShape,
+  KanopiFrameMaterial,
+  KanopiLipatModel,
+  KanopiPermanenModel,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
@@ -27,6 +33,10 @@ import { ZebraMatrixView } from './ZebraMatrixView';
 import { MonsoonMatrixView } from './MonsoonMatrixView';
 import { PvcStripMatrixView } from './PvcStripMatrixView';
 import { SkylightMatrixView } from './SkylightMatrixView';
+import { JipprollMatrixView } from './JipprollMatrixView';
+import { HnhMatrixView } from './HnhMatrixView';
+import { AwningMatrixView } from './AwningMatrixView';
+import { KanopiMatrixView } from './KanopiMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -56,6 +66,20 @@ interface CatalogViewProps {
     widthCm: number,
     lengthCm: number
   ) => void;
+  onPickJipprollMatrix: (
+    model: JipprollModel,
+    sampleWidthCm: number,
+    sampleHeightCm: number
+  ) => void;
+  onPickHnhMatrix: (
+    profileId: HnhProfileId,
+    shape: HnhTrackShape,
+    sampleWidthCm: number,
+    sampleSideCm: number
+  ) => void;
+  onPickAwningMatrix: (sampleWidthCm: number, projectionCm: number) => void;
+  onPickKanopiLipat: (model: KanopiLipatModel, widthCm: number, projectionCm: number) => void;
+  onPickKanopiPermanen: (model: KanopiPermanenModel, frame: KanopiFrameMaterial) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -100,6 +124,11 @@ export function CatalogView({
   onPickMonsoonMatrix,
   onPickPvcStripMatrix,
   onPickSkylightMatrix,
+  onPickJipprollMatrix,
+  onPickHnhMatrix,
+  onPickAwningMatrix,
+  onPickKanopiLipat,
+  onPickKanopiPermanen,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
     | 'umum'
@@ -112,6 +141,10 @@ export function CatalogView({
     | 'monsoon'
     | 'pvc_strip'
     | 'skylight'
+    | 'jipproll'
+    | 'hnh'
+    | 'awning'
+    | 'kanopi'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -306,6 +339,50 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('jipproll')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'jipproll'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Jipproll 110 / 120
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('hnh')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'hnh'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          H&amp;H (Hotel &amp; Hospital)
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('awning')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'awning'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Awning
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('kanopi')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'kanopi'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Kanopi Lipat &amp; Permanen
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -335,6 +412,18 @@ export function CatalogView({
         <PvcStripMatrixView settings={settings} onPickModel={onPickPvcStripMatrix} />
       ) : catalogMode === 'skylight' ? (
         <SkylightMatrixView settings={settings} onPickCell={onPickSkylightMatrix} />
+      ) : catalogMode === 'jipproll' ? (
+        <JipprollMatrixView settings={settings} onPickModel={onPickJipprollMatrix} />
+      ) : catalogMode === 'hnh' ? (
+        <HnhMatrixView settings={settings} onPickProfile={onPickHnhMatrix} />
+      ) : catalogMode === 'awning' ? (
+        <AwningMatrixView settings={settings} onPickCell={onPickAwningMatrix} />
+      ) : catalogMode === 'kanopi' ? (
+        <KanopiMatrixView
+          settings={settings}
+          onPickLipat={onPickKanopiLipat}
+          onPickPermanen={onPickKanopiPermanen}
+        />
       ) : (
         <>
           {/* Category filter bar */}

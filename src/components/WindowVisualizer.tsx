@@ -41,6 +41,35 @@ interface WindowVisualizerProps {
   onChangeSkylightModel?: (model: 'flat' | 'roman') => void;
   skylightBackingCount?: number;
   skylightIsMotorized?: boolean;
+  isJipproll?: boolean;
+  jipprollModel?: '110' | '120';
+  onChangeJipprollModel?: (model: '110' | '120') => void;
+  jipprollIsMotorized?: boolean;
+  isHnh?: boolean;
+  hnhShape?: 'straight' | 'l_type' | 'u_type';
+  onChangeHnhShape?: (shape: 'straight' | 'l_type' | 'u_type') => void;
+  hnhProfileLabel?: string;
+  hnhHasMeshTop?: boolean;
+  hnhSideDepthCm?: number;
+  hnhHasPipes?: boolean;
+  isAwning?: boolean;
+  awningValanceStyle?: 'wave' | 'straight';
+  onChangeAwningValanceStyle?: (style: 'wave' | 'straight') => void;
+  awningStriped?: boolean;
+  onChangeAwningStriped?: (striped: boolean) => void;
+  awningHasBoxCover?: boolean;
+  awningIsMotorized?: boolean;
+  isKanopi?: boolean;
+  kanopiKind?: 'lipat' | 'permanen';
+  kanopiLipatModel?: 'lengkung' | 'standart';
+  onChangeKanopiLipatModel?: (m: 'lengkung' | 'standart') => void;
+  kanopiPermanenModel?: 1 | 2 | 3 | 4 | 5 | 6;
+  onChangeKanopiPermanenModel?: (m: 1 | 2 | 3 | 4 | 5 | 6) => void;
+  kanopiFrameLabel?: string;
+  kanopiPipingWhite?: boolean;
+  onChangeKanopiPipingWhite?: (v: boolean) => void;
+  kanopiSideHeightCm?: number;
+  kanopiSlopeDepthCm?: number;
   venetianColorCombo?: VenetianColorCombo;
   onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
@@ -101,6 +130,35 @@ export function WindowVisualizer({
   onChangeSkylightModel,
   skylightBackingCount,
   skylightIsMotorized,
+  isJipproll,
+  jipprollModel,
+  onChangeJipprollModel,
+  jipprollIsMotorized,
+  isHnh,
+  hnhShape,
+  onChangeHnhShape,
+  hnhProfileLabel,
+  hnhHasMeshTop,
+  hnhSideDepthCm,
+  hnhHasPipes,
+  isAwning,
+  awningValanceStyle,
+  onChangeAwningValanceStyle,
+  awningStriped,
+  onChangeAwningStriped,
+  awningHasBoxCover,
+  awningIsMotorized,
+  isKanopi,
+  kanopiKind,
+  kanopiLipatModel,
+  onChangeKanopiLipatModel,
+  kanopiPermanenModel,
+  onChangeKanopiPermanenModel,
+  kanopiFrameLabel,
+  kanopiPipingWhite,
+  onChangeKanopiPipingWhite,
+  kanopiSideHeightCm,
+  kanopiSlopeDepthCm,
   venetianColorCombo,
   onChangeVenetianColorCombo,
   fabricColorOverride,
@@ -114,6 +172,13 @@ export function WindowVisualizer({
   const [stripTint, setStripTint] = useState<PvcStripTint>('clear');
   const [localPvcStripModel, setLocalPvcStripModel] = useState<'reguler' | 'magnetic'>('reguler');
   const [localSkylightModel, setLocalSkylightModel] = useState<'flat' | 'roman'>('flat');
+  const [localJipprollModel, setLocalJipprollModel] = useState<'110' | '120'>('110');
+  const [localHnhShape, setLocalHnhShape] = useState<'straight' | 'l_type' | 'u_type'>('u_type');
+  const [localAwningValance, setLocalAwningValance] = useState<'wave' | 'straight'>('wave');
+  const [localAwningStriped, setLocalAwningStriped] = useState(false);
+  const [localKanopiLipatModel, setLocalKanopiLipatModel] = useState<'lengkung' | 'standart'>('standart');
+  const [localKanopiPermanenModel, setLocalKanopiPermanenModel] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const [localKanopiPiping, setLocalKanopiPiping] = useState(true);
   const [localMonsoonModel, setLocalMonsoonModel] = useState<MonsoonVisualModel>('roman');
   const [localOutdoorOp, setLocalOutdoorOp] = useState<'manual_crank' | 'motorized'>('manual_crank');
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
@@ -128,11 +193,56 @@ export function WindowVisualizer({
     useState<[string, string, string, string]>(DEFAULT_VENETIAN_EXTRAS);
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
 
+  const activeAwningValance: 'wave' | 'straight' =
+    awningValanceStyle !== undefined ? awningValanceStyle : localAwningValance;
+  const setAwningValance = (s: 'wave' | 'straight') => {
+    setLocalAwningValance(s);
+    if (onChangeAwningValanceStyle) onChangeAwningValanceStyle(s);
+  };
+  const activeAwningStriped =
+    awningStriped !== undefined ? awningStriped : localAwningStriped;
+  const setAwningStriped = (v: boolean) => {
+    setLocalAwningStriped(v);
+    if (onChangeAwningStriped) onChangeAwningStriped(v);
+  };
+  const activeKanopiKind: 'lipat' | 'permanen' = kanopiKind || 'lipat';
+  const activeKanopiLipatModel: 'lengkung' | 'standart' =
+    kanopiLipatModel !== undefined ? kanopiLipatModel : localKanopiLipatModel;
+  const setKanopiLipatModel = (m: 'lengkung' | 'standart') => {
+    setLocalKanopiLipatModel(m);
+    if (onChangeKanopiLipatModel) onChangeKanopiLipatModel(m);
+  };
+  const activeKanopiPermanenModel: 1 | 2 | 3 | 4 | 5 | 6 =
+    kanopiPermanenModel !== undefined ? kanopiPermanenModel : localKanopiPermanenModel;
+  const setKanopiPermanenModel = (m: 1 | 2 | 3 | 4 | 5 | 6) => {
+    setLocalKanopiPermanenModel(m);
+    if (onChangeKanopiPermanenModel) onChangeKanopiPermanenModel(m);
+  };
+  const activeKanopiPiping =
+    kanopiPipingWhite !== undefined ? kanopiPipingWhite : localKanopiPiping;
+  const setKanopiPiping = (v: boolean) => {
+    setLocalKanopiPiping(v);
+    if (onChangeKanopiPipingWhite) onChangeKanopiPipingWhite(v);
+  };
   const activeSkylightModel: 'flat' | 'roman' =
     skylightModel !== undefined ? skylightModel : localSkylightModel;
   const setSkylightModel = (model: 'flat' | 'roman') => {
     setLocalSkylightModel(model);
     if (onChangeSkylightModel) onChangeSkylightModel(model);
+  };
+
+  const activeJipprollModel: '110' | '120' =
+    jipprollModel !== undefined ? jipprollModel : localJipprollModel;
+  const setJipprollModel = (model: '110' | '120') => {
+    setLocalJipprollModel(model);
+    if (onChangeJipprollModel) onChangeJipprollModel(model);
+  };
+
+  const activeHnhShape: 'straight' | 'l_type' | 'u_type' =
+    hnhShape !== undefined ? hnhShape : localHnhShape;
+  const setHnhShape = (shape: 'straight' | 'l_type' | 'u_type') => {
+    setLocalHnhShape(shape);
+    if (onChangeHnhShape) onChangeHnhShape(shape);
   };
 
   const activePvcStripModel: 'reguler' | 'magnetic' =
@@ -318,7 +428,19 @@ export function WindowVisualizer({
       <div className="px-4 py-3 border-b border-[#E2E5EC] flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[#141921]">
-            {isSkylight
+            {isKanopi
+              ? activeKanopiKind === 'lipat'
+                ? `Simulasi Kanopi Lipat ${
+                    activeKanopiLipatModel === 'lengkung' ? 'Lengkung' : 'Standart'
+                  }`
+                : `Simulasi Kanopi Permanen (Model ${activeKanopiPermanenModel})`
+              : isAwning
+              ? 'Simulasi Awning Retractable'
+              : isHnh
+              ? 'Simulasi Rel H&H (RS / Hotel)'
+              : isJipproll
+              ? `Simulasi Jipproll ${activeJipprollModel}`
+              : isSkylight
               ? 'Simulasi Atap Kaca Skylight'
               : isPvcStrip
               ? 'Simulasi Pintu Ruang Pendingin'
@@ -329,7 +451,29 @@ export function WindowVisualizer({
               : 'Simulasi Visual Jendela'}
           </h3>
           <p className="text-xs text-[#525B6B] tabular-nums">
-            {isSkylight
+            {isKanopi
+              ? activeKanopiKind === 'lipat'
+                ? `Lebar ${Math.max(100, Number(widthCm) || 300)} × Depan ${Math.max(60, Number(heightCm) || 120)} cm · Dickson / Mehler`
+                : `L ${Math.max(100, Number(widthCm) || 250)} cm · ${
+                    kanopiFrameLabel || 'Alumunium'
+                  } · ${activeKanopiPermanenModel >= 5 ? 'Model Kubah' : 'Rangka Permanen'}`
+              : isAwning
+              ? `Lebar ${Math.max(100, Number(widthCm) || 300)} × Proyeksi ${Math.max(100, Number(heightCm) || 200)} cm · ${
+                  awningIsMotorized ? 'Motorized (Remote)' : 'Manual Hand Crank'
+                }${awningHasBoxCover ? ' · Cover Box' : ''}`
+              : isHnh
+              ? `${hnhProfileLabel || 'H&H Track'} · Model ${
+                  activeHnhShape === 'u_type'
+                    ? 'U Type (2 sudut)'
+                    : activeHnhShape === 'l_type'
+                    ? 'L Type (1 sudut)'
+                    : 'Lurus (--)'
+                } · ${hnhHasMeshTop ? 'Kain RS (Jaring Atas)' : 'Kain Gorden Ekonomis'}`
+              : isJipproll
+              ? `Proporsi ${safeW} × ${safeH} cm · Frame Keliling ${
+                  activeJipprollModel === '120' ? '120 mm' : '110 mm'
+                } · ${jipprollIsMotorized ? 'Motorized' : 'Manual'}`
+              : isSkylight
               ? `Lebar ${safeW} × Panjang ${safeH} cm · Model ${
                   activeSkylightModel === 'roman' ? 'Roman' : 'Flat'
                 }${
@@ -374,7 +518,1319 @@ export function WindowVisualizer({
       </div>
 
       <div className="relative" style={{ backgroundColor: wallHex }}>
-        {isSkylight ? (
+        {isKanopi ? (
+          /* Dedicated SharpPoint Kanopi Lipat & Permanen Architectural SVG Scene */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={`Simulasi Kanopi ${activeKanopiKind}`}
+          >
+            {(() => {
+              const dispW = Math.max(120, Number(widthCm) || 300);
+              const dispP = Math.max(80, Number(heightCm) || 120);
+              const canopyBase = activeFabricOverride || '#008C6A';
+              const canopyDark = shadeColor(canopyBase, -32);
+              const canopyShadow = shadeColor(canopyBase, -52);
+              const canopyLight = shadeColor(canopyBase, 24);
+              const pipingColor = activeKanopiPiping ? '#F8FAFC' : canopyDark;
+              const pipingW = activeKanopiPiping ? 1.5 : 0.8;
+
+              // openness: 0 = Terbuka penuh (100% bentang), 100 = Terlipat rapat ke dinding (22% bentang)
+              const extFrac =
+                activeKanopiKind === 'permanen'
+                  ? 1
+                  : Math.max(0.22, 1 - (openness / 100) * 0.78);
+
+              const skyTop =
+                lightMode === 'malam' ? '#131D2B' : lightMode === 'sore' ? '#C97B57' : '#8EC5E8';
+              const skyBot =
+                lightMode === 'malam' ? '#243449' : lightMode === 'sore' ? '#F3CBA1' : '#DFEFF9';
+              const wallTone =
+                lightMode === 'malam' ? '#4C4A45' : lightMode === 'sore' ? '#E8D9C5' : '#EFECE5';
+              const glassColor =
+                lightMode === 'malam' ? '#F8DDA4' : lightMode === 'sore' ? '#95AEC1' : '#A9C8D9';
+
+              const isRimpel =
+                (activeKanopiKind === 'lipat' && activeKanopiLipatModel === 'standart') ||
+                (activeKanopiKind === 'permanen' &&
+                  (activeKanopiPermanenModel === 2 ||
+                    activeKanopiPermanenModel === 4 ||
+                    activeKanopiPermanenModel === 6));
+
+              // Helper to create wavy scallop bottom valance
+              const buildWavePath = (
+                x1: number,
+                y1: number,
+                x2: number,
+                y2: number,
+                dropH: number,
+                count: number
+              ) => {
+                const dx = (x2 - x1) / count;
+                const dy = (y2 - y1) / count;
+                let d = `M ${x1} ${y1} L ${x2} ${y2} L ${x2} ${y2 + dropH - 4}`;
+                for (let i = count - 1; i >= 0; i--) {
+                  const nx = x1 + i * dx;
+                  const ny = y1 + i * dy;
+                  const mx = nx + dx / 2;
+                  const my = ny + dy / 2;
+                  d += ` Q ${mx} ${my + dropH + 4} ${nx} ${ny + dropH - 4}`;
+                }
+                return `${d} Z`;
+              };
+
+              // Render shape geometry
+              const wallX1 = 54;
+              const wallX2 = 366;
+              const isDome = activeKanopiKind === 'permanen' && activeKanopiPermanenModel === 6;
+              const isTunnel = activeKanopiKind === 'permanen' && activeKanopiPermanenModel === 5;
+              const isCurve =
+                (activeKanopiKind === 'lipat' && activeKanopiLipatModel === 'lengkung') ||
+                (activeKanopiKind === 'permanen' &&
+                  (activeKanopiPermanenModel === 3 || activeKanopiPermanenModel === 4));
+
+              // Anchor coordinates on facade window
+              const cL = 94;
+              const cR = 326;
+              const topY = 74;
+              const botYBase = topY + 62 * extFrac;
+              const frontDropY = 18 * extFrac;
+              const sideShiftX = 16 * extFrac;
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="kpSky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={skyTop} />
+                      <stop offset="100%" stopColor={skyBot} />
+                    </linearGradient>
+                    <linearGradient id="kpShade" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={canopyLight} stopOpacity="0.22" />
+                      <stop offset="100%" stopColor={canopyShadow} stopOpacity="0.28" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Sky */}
+                  <rect x="0" y="0" width={canvasW} height="244" fill="url(#kpSky)" />
+                  {/* Ground / Terrace */}
+                  <rect x="0" y="244" width={canvasW} height="41" fill={lightMode === 'malam' ? '#2A2D34' : '#CBC4B8'} />
+                  {/* Residential Facade Wall */}
+                  <rect x={wallX1} y="18" width={wallX2 - wallX1} height="226" fill={wallTone} stroke="#9E978B" strokeWidth="1" />
+                  {/* Classic Crown Molding */}
+                  <rect x={wallX1 - 6} y="14" width={wallX2 - wallX1 + 12} height="9" fill="#DDD7CB" stroke="#9E978B" strokeWidth="0.8" />
+                  <rect x={wallX1 - 3} y="23" width={wallX2 - wallX1 + 6} height="4" fill="#E8E3D9" stroke="#9E978B" strokeWidth="0.6" />
+
+                  {/* Residential Multi-pane Windows behind canopy */}
+                  {[108, 178, 248].map((wx) => (
+                    <g key={wx}>
+                      <rect x={wx} y="106" width="60" height="114" fill="#FFFFFF" stroke="#9E978B" strokeWidth="1" />
+                      <rect x={wx + 5} y="112" width="50" height="102" fill={glassColor} opacity={lightMode === 'malam' ? 0.85 : 0.78} />
+                      <line x1={wx + 5} y1="163" x2={wx + 55} y2="163" stroke="#FFFFFF" strokeWidth="2.5" />
+                      <line x1={wx + 30} y1="112" x2={wx + 30} y2="214" stroke="#FFFFFF" strokeWidth="2" />
+                    </g>
+                  ))}
+
+                  {/* Cast shadow under canopy */}
+                  <polygon
+                    points={`${cL + 4},${topY + 12} ${cR - 4},${topY + 12} ${cR - 4},${botYBase + 26 * extFrac} ${cL + 4},${botYBase + 26 * extFrac}`}
+                    fill="#141921"
+                    opacity={0.14 + 0.14 * extFrac}
+                  />
+
+                  {/* KANOPI GEOMETRY */}
+                  {isDome ? (
+                    /* Model 6 — Kubah Bundar / Dome */
+                    <g>
+                      <path
+                        d={`M 122 140 A 88 76 0 0 1 298 140 Z`}
+                        fill={canopyBase}
+                        stroke={canopyShadow}
+                        strokeWidth="1"
+                      />
+                      <path
+                        d={`M 122 140 A 88 76 0 0 1 298 140 Z`}
+                        fill="url(#kpShade)"
+                      />
+                      {/* Dome ribs */}
+                      {[-0.65, -0.32, 0, 0.32, 0.65].map((f, i) => (
+                        <path
+                          key={i}
+                          d={`M 210 64 Q ${210 + f * 96} 102 ${210 + f * 88} 140`}
+                          fill="none"
+                          stroke={pipingColor}
+                          strokeWidth={pipingW}
+                        />
+                      ))}
+                      <ellipse cx="210" cy="140" rx="88" ry="12" fill={canopyShadow} stroke={pipingColor} strokeWidth={pipingW} />
+                      {/* Rimpel around dome base */}
+                      <path
+                        d={buildWavePath(122, 140, 298, 140, 14, 12)}
+                        fill={canopyDark}
+                        stroke={pipingColor}
+                        strokeWidth="1"
+                      />
+                    </g>
+                  ) : isTunnel ? (
+                    /* Model 5 — Kubah Panjang / Oval (Tunnel) */
+                    <g>
+                      {/* Main tunnel barrel */}
+                      <path
+                        d={`M 90 144 C 90 76, 130 68, 150 68 L 270 68 C 290 68, 330 76, 330 144 Z`}
+                        fill={canopyBase}
+                        stroke={canopyShadow}
+                        strokeWidth="1"
+                      />
+                      <path
+                        d={`M 90 144 C 90 76, 130 68, 150 68 L 270 68 C 290 68, 330 76, 330 144 Z`}
+                        fill="url(#kpShade)"
+                      />
+                      {/* Horizontal & radial ribs */}
+                      {[150, 190, 230, 270].map((rx) => (
+                        <line key={rx} x1={rx} y1="68" x2={rx} y2="144" stroke={pipingColor} strokeWidth={pipingW} />
+                      ))}
+                      <path d="M 102 108 Q 210 92 318 108" fill="none" stroke={pipingColor} strokeWidth={pipingW} />
+                      {/* Side arch curve */}
+                      <path d="M 90 144 C 90 76, 130 68, 150 68" fill="none" stroke={pipingColor} strokeWidth={pipingW} />
+                      <path d="M 330 144 C 330 76, 290 68, 270 68" fill="none" stroke={pipingColor} strokeWidth={pipingW} />
+                      <line x1="90" y1="144" x2="330" y2="144" stroke={pipingColor} strokeWidth={pipingW} />
+                    </g>
+                  ) : isCurve ? (
+                    /* Lengkung (Lipat Lengkung / Permanen Model 3 & 4) */
+                    <g>
+                      {/* Underside dark shadow arc */}
+                      <path
+                        d={`M ${cL} ${botYBase} Q ${cL + 12} ${topY} ${cL + 42} ${topY} L ${cR - 42} ${topY} Q ${cR - 12} ${topY} ${cR} ${botYBase} Z`}
+                        fill={canopyShadow}
+                      />
+                      {/* Curved canopy body */}
+                      <path
+                        d={`M ${cL} ${botYBase} C ${cL - 4} ${topY + 4}, ${cL + 18} ${topY}, ${cL + 36} ${topY} L ${cR - 36} ${topY} C ${cR - 18} ${topY}, ${cR + 4} ${topY + 4}, ${cR} ${botYBase} Z`}
+                        fill={canopyBase}
+                        stroke={canopyShadow}
+                        strokeWidth="1"
+                      />
+                      <path
+                        d={`M ${cL} ${botYBase} C ${cL - 4} ${topY + 4}, ${cL + 18} ${topY}, ${cL + 36} ${topY} L ${cR - 36} ${topY} C ${cR - 18} ${topY}, ${cR + 4} ${topY + 4}, ${cR} ${botYBase} Z`}
+                        fill="url(#kpShade)"
+                      />
+                      {/* Side curved ribs (matches Hal. 36 Lipat Lengkung photo) */}
+                      {[0.25, 0.55, 0.8].map((t, i) => {
+                        const ry = topY + (botYBase - topY) * t;
+                        const pad = 12 * (1 - t);
+                        return (
+                          <path
+                            key={i}
+                            d={`M ${cL + pad} ${ry} Q ${(cL + cR) / 2} ${ry - 10 * extFrac} ${cR - pad} ${ry}`}
+                            fill="none"
+                            stroke={pipingColor}
+                            strokeWidth={pipingW}
+                            opacity="0.92"
+                          />
+                        );
+                      })}
+                      {/* Side pivot fan lines */}
+                      <path d={`M ${cL + 3} ${botYBase} Q ${cL + 22} ${topY + 12} ${cL + 36} ${topY}`} fill="none" stroke={pipingColor} strokeWidth={pipingW} />
+                      <path d={`M ${cR - 3} ${botYBase} Q ${cR - 22} ${topY + 12} ${cR - 36} ${topY}`} fill="none" stroke={pipingColor} strokeWidth={pipingW} />
+                      {/* Front edge piping */}
+                      <line x1={cL} y1={botYBase} x2={cR} y2={botYBase} stroke={pipingColor} strokeWidth={pipingW} />
+                      {/* Optional Rimpel (Model 4) */}
+                      {isRimpel && (
+                        <path
+                          d={buildWavePath(cL, botYBase, cR, botYBase, 14, 14)}
+                          fill={canopyDark}
+                          stroke={pipingColor}
+                          strokeWidth="1"
+                        />
+                      )}
+                    </g>
+                  ) : (
+                    /* Segitiga / Standart (Lipat Standart / Permanen Model 1 & 2) */
+                    <g>
+                      {/* Main sloped trapezoid front face */}
+                      <polygon
+                        points={`${cL + sideShiftX * 0.35},${topY} ${cR - sideShiftX * 0.35},${topY} ${cR},${botYBase} ${cL},${botYBase}`}
+                        fill={canopyBase}
+                        stroke={canopyShadow}
+                        strokeWidth="1"
+                      />
+                      <polygon
+                        points={`${cL + sideShiftX * 0.35},${topY} ${cR - sideShiftX * 0.35},${topY} ${cR},${botYBase} ${cL},${botYBase}`}
+                        fill="url(#kpShade)"
+                      />
+                      {/* Horizontal white piping seams (just like SharpPoint Residential photo) */}
+                      {[0.35, 0.72].map((t, i) => {
+                        const ry = topY + (botYBase - topY) * t;
+                        const inset = sideShiftX * 0.35 * (1 - t);
+                        return (
+                          <line
+                            key={i}
+                            x1={cL + inset}
+                            y1={ry}
+                            x2={cR - inset}
+                            y2={ry}
+                            stroke={pipingColor}
+                            strokeWidth={pipingW}
+                          />
+                        );
+                      })}
+                      {/* Side triangular gussets showing folding structure */}
+                      <polygon
+                        points={`${cL + sideShiftX * 0.35},${topY} ${cL},${botYBase} ${cL + sideShiftX * 0.35},${botYBase - frontDropY * 0.2}`}
+                        fill={canopyDark}
+                        stroke={pipingColor}
+                        strokeWidth={pipingW}
+                      />
+                      <polygon
+                        points={`${cR - sideShiftX * 0.35},${topY} ${cR},${botYBase} ${cR - sideShiftX * 0.35},${botYBase - frontDropY * 0.2}`}
+                        fill={canopyDark}
+                        stroke={pipingColor}
+                        strokeWidth={pipingW}
+                      />
+                      {/* Folding frame indicator lines on side */}
+                      {activeKanopiKind === 'lipat' && (
+                        <>
+                          <line
+                            x1={cL + sideShiftX * 0.35}
+                            y1={topY + (botYBase - topY) * 0.5}
+                            x2={cL + sideShiftX * 0.15}
+                            y2={botYBase}
+                            stroke="#CBD2DC"
+                            strokeWidth="1.2"
+                            opacity="0.85"
+                          />
+                          <line
+                            x1={cR - sideShiftX * 0.35}
+                            y1={topY + (botYBase - topY) * 0.5}
+                            x2={cR - sideShiftX * 0.15}
+                            y2={botYBase}
+                            stroke="#CBD2DC"
+                            strokeWidth="1.2"
+                            opacity="0.85"
+                          />
+                        </>
+                      )}
+                      {/* Front valance edge */}
+                      <line x1={cL} y1={botYBase} x2={cR} y2={botYBase} stroke={pipingColor} strokeWidth={pipingW} />
+                      {/* Optional Rimpel Gelombang (Lipat Standart / Permanen Model 2) */}
+                      {isRimpel && (
+                        <path
+                          d={buildWavePath(cL, botYBase, cR, botYBase, 14, 15)}
+                          fill={canopyDark}
+                          stroke={pipingColor}
+                          strokeWidth="1"
+                        />
+                      )}
+                    </g>
+                  )}
+
+                  {/* Dimension Badge */}
+                  <g>
+                    <rect
+                      x={canvasW / 2 - 72}
+                      y="254"
+                      width="144"
+                      height="19"
+                      rx="4"
+                      fill="#FFFFFF"
+                      fillOpacity="0.92"
+                      stroke="#D4D8E1"
+                      strokeWidth="0.8"
+                    />
+                    <text
+                      x={canvasW / 2}
+                      y="267"
+                      textAnchor="middle"
+                      fill="#141921"
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      {activeKanopiKind === 'lipat'
+                        ? `L ${dispW} × P ${dispP} cm`
+                        : `L ${dispW} · A ${kanopiSideHeightCm || 100} · B ${kanopiSlopeDepthCm || 120} cm`}
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+        ) : isAwning ? (
+          /* Dedicated Retractable Cafe/Terrace Awning Perspective SVG Scene */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={`Simulasi Awning lebar ${widthCm} cm proyeksi ${heightCm} cm`}
+          >
+            {(() => {
+              const dispW = Math.max(155, Number(widthCm) || 350);
+              const dispP = Math.max(150, Number(heightCm) || 250);
+              // openness: 0 = terbentang penuh (100% proyeksi), 100 = tergulung rapat ke dinding (12% proyeksi)
+              const extFrac = Math.max(0.12, 1 - (openness / 100) * 0.88);
+              const canopyBaseColor = activeFabricOverride || '#EAB308';
+              const canopyDark = shadeColor(canopyBaseColor, -34);
+              const canopyShadow = shadeColor(canopyBaseColor, -55);
+              const canopyLight = shadeColor(canopyBaseColor, 26);
+
+              // Sky gradient colors based on lightMode
+              const awSkyTop =
+                lightMode === 'malam' ? '#131D2B' : lightMode === 'sore' ? '#C97B57' : '#8EC5E8';
+              const awSkyBot =
+                lightMode === 'malam' ? '#243449' : lightMode === 'sore' ? '#F3CBA1' : '#DFEFF9';
+              const wallTone =
+                lightMode === 'malam' ? '#4C4A45' : lightMode === 'sore' ? '#E4D5C1' : '#EDE8DF';
+              const glassColor =
+                lightMode === 'malam' ? '#F8DDA4' : lightMode === 'sore' ? '#95AEC1' : '#A9C8D9';
+
+              // Perspective Awning Anchor (mounted on right-angled storefront facade)
+              const backLeftX = 88;
+              const backRightX = 332;
+              const mountY = 82;
+              const maxOutLeftX = 44;
+              const maxOutRightX = 376;
+              const maxDropY = 148;
+
+              const projRatio = Math.min(1.15, Math.max(0.7, dispP / 250));
+              const frontLeftX = backLeftX - (backLeftX - maxOutLeftX) * extFrac * Math.min(1, projRatio);
+              const frontRightX = backRightX + (maxOutRightX - backRightX) * extFrac * Math.min(1, projRatio);
+              const frontY = mountY + (maxDropY - mountY) * extFrac * Math.min(1.12, projRatio);
+              const valanceH = activeAwningValance === 'wave' ? 18 : 14;
+
+              // Number of fabric stripes across width
+              const stripeCount = Math.max(8, Math.min(18, Math.round(dispW / 32)));
+              const stripes = Array.from({ length: stripeCount }, (_, i) => i);
+
+              // Articulated folding arm coordinates (left & right)
+              const armMountLX = backLeftX + 18;
+              const armMountRX = backRightX - 18;
+              const armFrontLX = frontLeftX + 20;
+              const armFrontRX = frontRightX - 20;
+              const elbowLX = (armMountLX + armFrontLX) / 2 + 8 * (1 - extFrac * 0.5);
+              const elbowRX = (armMountRX + armFrontRX) / 2 - 8 * (1 - extFrac * 0.5);
+              const elbowY = mountY + (frontY - mountY) * 0.52 + 12 * extFrac + 18 * (1 - extFrac);
+
+              // Ground shadow cast by extended canopy
+              const shadowDropX = 12 * extFrac;
+              const shadowY = 236;
+
+              // Wave valance path along front bar
+              const waveCount = 12;
+              const segW = (frontRightX - frontLeftX) / waveCount;
+              let valancePath = `M ${frontLeftX} ${frontY} L ${frontRightX} ${frontY} `;
+              if (activeAwningValance === 'wave') {
+                valancePath += `L ${frontRightX} ${frontY + valanceH - 5}`;
+                for (let i = waveCount - 1; i >= 0; i--) {
+                  const x1 = frontLeftX + i * segW;
+                  const xm = x1 + segW / 2;
+                  valancePath += ` Q ${xm} ${frontY + valanceH + 4} ${x1} ${frontY + valanceH - 5}`;
+                }
+                valancePath += ' Z';
+              } else {
+                valancePath += `L ${frontRightX} ${frontY + valanceH} L ${frontLeftX} ${frontY + valanceH} Z`;
+              }
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="awningSky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={awSkyTop} />
+                      <stop offset="100%" stopColor={awSkyBot} />
+                    </linearGradient>
+                    <linearGradient id="awningCanopyShade" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={canopyLight} stopOpacity="0.18" />
+                      <stop offset="100%" stopColor={canopyShadow} stopOpacity="0.28" />
+                    </linearGradient>
+                    <clipPath id="awningCanopyClip">
+                      <polygon
+                        points={`${backLeftX},${mountY} ${backRightX},${mountY} ${frontRightX},${frontY} ${frontLeftX},${frontY}`}
+                      />
+                    </clipPath>
+                    <clipPath id="awningValanceClip">
+                      <path d={valancePath} />
+                    </clipPath>
+                  </defs>
+
+                  {/* Sky Background */}
+                  <rect x="0" y="0" width={canvasW} height="236" fill="url(#awningSky)" />
+                  {/* Distant Ground / Terrace Deck */}
+                  <rect x="0" y="236" width={canvasW} height="49" fill={lightMode === 'malam' ? '#2A2D34' : '#CFC8BD'} />
+                  <line x1="0" y1="236" x2={canvasW} y2="236" stroke="#9D968A" strokeWidth="1" />
+                  {/* Sidewalk paving lines */}
+                  <path d="M 60 236 L 20 285 M 160 236 L 145 285 M 260 236 L 275 285 M 360 236 L 400 285" stroke={lightMode === 'malam' ? '#393E47' : '#BCB4A7'} strokeWidth="1" opacity="0.65" />
+
+                  {/* Building Storefront Wall */}
+                  <rect x="52" y="22" width="316" height="214" fill={wallTone} stroke="#8B8378" strokeWidth="1" />
+                  {/* Subtle roof parapet trim */}
+                  <rect x="46" y="16" width="328" height="10" rx="1" fill={lightMode === 'malam' ? '#34363C' : '#D2C8B8'} stroke="#8B8378" strokeWidth="0.8" />
+                  {/* Upper facade texture lines */}
+                  {[40, 56, 72].map((ly) => (
+                    <line key={ly} x1="56" y1={ly} x2="364" y2={ly} stroke="#000" strokeOpacity="0.04" strokeWidth="1" />
+                  ))}
+
+                  {/* Cafe / Shop Window & Door Frame behind awning */}
+                  <rect x="92" y="114" width="236" height="122" fill="#3B3A38" rx="2" />
+                  {/* Left window pane */}
+                  <rect x="98" y="120" width="76" height="86" fill={glassColor} opacity={lightMode === 'malam' ? 0.85 : 0.78} />
+                  <line x1="98" y1="163" x2="174" y2="163" stroke="#3B3A38" strokeWidth="2.5" />
+                  {/* Right window pane */}
+                  <rect x="246" y="120" width="76" height="86" fill={glassColor} opacity={lightMode === 'malam' ? 0.85 : 0.78} />
+                  <line x1="246" y1="163" x2="322" y2="163" stroke="#3B3A38" strokeWidth="2.5" />
+                  {/* Center Glass Entry Door */}
+                  <rect x="180" y="120" width="60" height="112" fill={glassColor} opacity={lightMode === 'malam' ? 0.92 : 0.72} />
+                  <line x1="210" y1="120" x2="210" y2="232" stroke="#3B3A38" strokeWidth="2" />
+                  <rect x="204" y="172" width="3" height="16" rx="1" fill="#D4D8E1" />
+                  <rect x="213" y="172" width="3" height="16" rx="1" fill="#D4D8E1" />
+
+                  {/* Under-canopy cast shadow on storefront wall */}
+                  <polygon
+                    points={`${backLeftX},${mountY + 4} ${backRightX},${mountY + 4} ${backRightX},${frontY + 26 * extFrac} ${backLeftX},${frontY + 26 * extFrac}`}
+                    fill="#141921"
+                    opacity={0.14 + 0.14 * extFrac}
+                  />
+
+                  {/* Ground shadow on patio */}
+                  <polygon
+                    points={`${frontLeftX},${shadowY} ${frontRightX},${shadowY} ${frontRightX + shadowDropX},${shadowY + 22 * extFrac} ${frontLeftX + shadowDropX},${shadowY + 22 * extFrac}`}
+                    fill="#141921"
+                    opacity={0.1 + 0.12 * extFrac}
+                  />
+
+                  {/* Articulated Folding Scissor Arms (underneath canopy) */}
+                  <g opacity={0.95}>
+                    {/* Left Arm */}
+                    <line x1={armMountLX} y1={mountY + 6} x2={elbowLX} y2={elbowY} stroke="#B8C0CC" strokeWidth="5" strokeLinecap="round" />
+                    <line x1={armMountLX} y1={mountY + 6} x2={elbowLX} y2={elbowY} stroke="#5F6773" strokeWidth="1.2" strokeLinecap="round" />
+                    <line x1={elbowLX} y1={elbowY} x2={armFrontLX} y2={frontY + 1} stroke="#CBD2DC" strokeWidth="4.2" strokeLinecap="round" />
+                    <circle cx={elbowLX} cy={elbowY} r="3.4" fill="#3B424C" stroke="#E2E5EC" strokeWidth="0.9" />
+                    {/* Right Arm */}
+                    <line x1={armMountRX} y1={mountY + 6} x2={elbowRX} y2={elbowY} stroke="#B8C0CC" strokeWidth="5" strokeLinecap="round" />
+                    <line x1={armMountRX} y1={mountY + 6} x2={elbowRX} y2={elbowY} stroke="#5F6773" strokeWidth="1.2" strokeLinecap="round" />
+                    <line x1={elbowRX} y1={elbowY} x2={armFrontRX} y2={frontY + 1} stroke="#CBD2DC" strokeWidth="4.2" strokeLinecap="round" />
+                    <circle cx={elbowRX} cy={elbowY} r="3.4" fill="#3B424C" stroke="#E2E5EC" strokeWidth="0.9" />
+                  </g>
+
+                  {/* Canopy Underside lip for 3D thickness */}
+                  <polygon
+                    points={`${frontLeftX},${frontY - 2} ${frontRightX},${frontY - 2} ${frontRightX},${frontY + 4} ${frontLeftX},${frontY + 4}`}
+                    fill={canopyShadow}
+                  />
+
+                  {/* Main Sloped Canopy Surface */}
+                  <polygon
+                    points={`${backLeftX},${mountY} ${backRightX},${mountY} ${frontRightX},${frontY} ${frontLeftX},${frontY}`}
+                    fill={canopyBaseColor}
+                    stroke={canopyShadow}
+                    strokeWidth="0.8"
+                  />
+
+                  {/* Optional Striped Pattern across sloped canopy */}
+                  {activeAwningStriped && (
+                    <g clipPath="url(#awningCanopyClip)">
+                      {stripes.map((idx) => {
+                        if (idx % 2 === 1) return null;
+                        const t0 = idx / stripeCount;
+                        const t1 = (idx + 1) / stripeCount;
+                        const bx0 = backLeftX + (backRightX - backLeftX) * t0;
+                        const bx1 = backLeftX + (backRightX - backLeftX) * t1;
+                        const fx0 = frontLeftX + (frontRightX - frontLeftX) * t0;
+                        const fx1 = frontLeftX + (frontRightX - frontLeftX) * t1;
+                        return (
+                          <polygon
+                            key={idx}
+                            points={`${bx0},${mountY} ${bx1},${mountY} ${fx1},${frontY} ${fx0},${frontY}`}
+                            fill="#F8FAFC"
+                            opacity="0.88"
+                          />
+                        );
+                      })}
+                    </g>
+                  )}
+
+                  {/* Shading gradient overlay on canopy */}
+                  <polygon
+                    points={`${backLeftX},${mountY} ${backRightX},${mountY} ${frontRightX},${frontY} ${frontLeftX},${frontY}`}
+                    fill="url(#awningCanopyShade)"
+                  />
+
+                  {/* Subtle front roller bar */}
+                  <line
+                    x1={frontLeftX}
+                    y1={frontY}
+                    x2={frontRightX}
+                    y2={frontY}
+                    stroke={canopyDark}
+                    strokeWidth="2.5"
+                  />
+
+                  {/* Valance Flap (Gelombang / Lurus) */}
+                  <path d={valancePath} fill={canopyDark} stroke={canopyShadow} strokeWidth="0.8" />
+                  {activeAwningStriped && (
+                    <g clipPath="url(#awningValanceClip)">
+                      {stripes.map((idx) => {
+                        if (idx % 2 === 1) return null;
+                        const x0 = frontLeftX + (frontRightX - frontLeftX) * (idx / stripeCount);
+                        const w = (frontRightX - frontLeftX) / stripeCount;
+                        return (
+                          <rect
+                            key={idx}
+                            x={x0}
+                            y={frontY}
+                            width={w}
+                            height={valanceH + 6}
+                            fill="#E2E8F0"
+                            opacity="0.88"
+                          />
+                        );
+                      })}
+                    </g>
+                  )}
+                  {/* Decorative trim border along valance bottom */}
+                  <path
+                    d={valancePath}
+                    fill="none"
+                    stroke="#F8FAFC"
+                    strokeOpacity="0.65"
+                    strokeWidth="1.2"
+                  />
+
+                  {/* Top Wall Mount Roller Bar / Optional Aluminum Cover Box (Flassing) */}
+                  {awningHasBoxCover ? (
+                    <g>
+                      <rect
+                        x={backLeftX - 8}
+                        y={mountY - 12}
+                        width={backRightX - backLeftX + 16}
+                        height="15"
+                        rx="3"
+                        fill="#3B424C"
+                        stroke="#1F252E"
+                        strokeWidth="1"
+                      />
+                      <rect
+                        x={backLeftX - 6}
+                        y={mountY - 10}
+                        width={backRightX - backLeftX + 12}
+                        height="3.5"
+                        rx="1"
+                        fill="#64748B"
+                        opacity="0.55"
+                      />
+                      {/* End caps */}
+                      <rect x={backLeftX - 10} y={mountY - 12} width="4" height="15" rx="1" fill="#1F252E" />
+                      <rect x={backRightX + 6} y={mountY - 12} width="4" height="15" rx="1" fill="#1F252E" />
+                    </g>
+                  ) : (
+                    <rect
+                      x={backLeftX - 3}
+                      y={mountY - 6}
+                      width={backRightX - backLeftX + 6}
+                      height="8"
+                      rx="3"
+                      fill="#4B5563"
+                      stroke="#1F2937"
+                      strokeWidth="0.9"
+                    />
+                  )}
+
+                  {/* Motor indicator badge when motorized */}
+                  {awningIsMotorized && (
+                    <g>
+                      <rect x={backRightX - 38} y={mountY - 29} width="42" height="14" rx="3" fill="#1E5C53" />
+                      <text
+                        x={backRightX - 17}
+                        y={mountY - 19}
+                        textAnchor="middle"
+                        fill="#FFFFFF"
+                        fontSize="7.5"
+                        fontWeight="700"
+                        fontFamily="ui-monospace, monospace"
+                      >
+                        MOTOR
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Dimension Callout */}
+                  <g>
+                    <line
+                      x1={frontLeftX}
+                      y1="262"
+                      x2={frontRightX}
+                      y2="262"
+                      stroke="#141921"
+                      strokeWidth="1"
+                      strokeOpacity="0.55"
+                    />
+                    <line x1={frontLeftX} y1="257" x2={frontLeftX} y2="267" stroke="#141921" strokeWidth="1" strokeOpacity="0.55" />
+                    <line x1={frontRightX} y1="257" x2={frontRightX} y2="267" stroke="#141921" strokeWidth="1" strokeOpacity="0.55" />
+                    <rect x={canvasW / 2 - 58} y="253" width="116" height="18" rx="4" fill="#FFFFFF" fillOpacity="0.92" stroke="#D4D8E1" strokeWidth="0.8" />
+                    <text
+                      x={canvasW / 2}
+                      y="265"
+                      textAnchor="middle"
+                      fill="#141921"
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      L {dispW} × P {dispP} cm
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+        ) : isHnh ? (
+          /* Dedicated Hospital & Hotel Track (H&H) 3D Perspective Room Divider SVG Scene */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={`Simulasi rel H&H model ${activeHnhShape} lebar ${safeW} cm`}
+          >
+            {(() => {
+              const isU = activeHnhShape === 'u_type';
+              const isL = activeHnhShape === 'l_type';
+              const ceilY = 26;
+              const trackY = hnhHasPipes ? 74 : 38;
+              const floorY = 248;
+              const curBottomY = floorY - 10;
+
+              const fx1 = isU ? 82 : isL ? 72 : 52;
+              const fx2 = isU ? 338 : isL ? 302 : 368;
+              const bx1 = 128;
+              const bx2 = 292;
+              const backY = trackY - 14;
+
+              const drawRatio = Math.max(0.18, Math.min(1, 1 - openness / 100));
+              const curtainSpan = (fx2 - fx1) * drawRatio;
+              const curtainX1 = fx1;
+              const curtainX2 = fx1 + curtainSpan;
+              const folds = Math.max(4, Math.round(curtainSpan / 13));
+              const foldW = curtainSpan / folds;
+
+              const fabLight = shadeColor(baseColor, 22);
+              const fabDark = shadeColor(baseColor, -26);
+              const meshH = hnhHasMeshTop ? 34 : 0;
+
+              const sideLabel =
+                hnhSideDepthCm && hnhSideDepthCm > 0 ? `Sisi ${hnhSideDepthCm} cm` : '';
+              const roomWall =
+                lightMode === 'malam'
+                  ? '#1E2733'
+                  : lightMode === 'sore'
+                  ? '#EFE4D6'
+                  : '#F2F5F7';
+              const floorColor =
+                lightMode === 'malam'
+                  ? '#141B23'
+                  : lightMode === 'sore'
+                  ? '#D8C8B4'
+                  : '#E2E7EA';
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="hnhCeil" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={lightMode === 'malam' ? '#253140' : '#FFFFFF'} />
+                      <stop offset="100%" stopColor={lightMode === 'malam' ? '#1B2430' : '#E9EEF2'} />
+                    </linearGradient>
+                    <linearGradient id="hnhFabFold" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor={fabDark} />
+                      <stop offset="42%" stopColor={fabLight} />
+                      <stop offset="75%" stopColor={baseColor} />
+                      <stop offset="100%" stopColor={fabDark} />
+                    </linearGradient>
+                    <pattern id="hnhMeshPat" width="5" height="5" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M 0 0 L 5 5 M 5 0 L 0 5"
+                        stroke={shadeColor(baseColor, -35)}
+                        strokeWidth={0.55}
+                        opacity={0.55}
+                      />
+                    </pattern>
+                  </defs>
+
+                  <rect x={0} y={0} width={canvasW} height={ceilY + 26} fill="url(#hnhCeil)" />
+                  <rect x={0} y={ceilY + 26} width={canvasW} height={floorY - ceilY - 26} fill={roomWall} />
+                  <rect x={0} y={floorY} width={canvasW} height={canvasH - floorY} fill={floorColor} />
+                  <line x1={0} y1={floorY} x2={canvasW} y2={floorY} stroke="#CBD5E1" strokeWidth={1} />
+
+                  {[85, 165, 255, 335].map((gx) => (
+                    <line
+                      key={gx}
+                      x1={gx}
+                      y1={0}
+                      x2={canvasW / 2 + (gx - canvasW / 2) * 0.72}
+                      y2={ceilY + 26}
+                      stroke="#CBD5E1"
+                      strokeWidth={0.6}
+                      opacity={lightMode === 'malam' ? 0.15 : 0.45}
+                    />
+                  ))}
+
+                  {/* Hospital bed silhouette behind divider */}
+                  <g opacity={lightMode === 'malam' ? 0.35 : 0.65}>
+                    <rect x={156} y={196} width={108} height={38} rx={4} fill="#FFFFFF" stroke="#CBD5E1" />
+                    <rect x={162} y={188} width={32} height={11} rx={3} fill="#E2E8F0" />
+                    <line x1={164} y1={234} x2={164} y2={248} stroke="#94A3B8" strokeWidth={3} />
+                    <line x1={256} y1={234} x2={256} y2={248} stroke="#94A3B8" strokeWidth={3} />
+                    <rect x={282} y={206} width={22} height={42} rx={2} fill="#CBD5E1" />
+                  </g>
+
+                  {isU && (
+                    <g>
+                      {hnhHasPipes && (
+                        <>
+                          <line x1={bx1} y1={ceilY - 4} x2={bx1} y2={backY} stroke="#B8C2CC" strokeWidth={3} />
+                          <circle cx={bx1} cy={ceilY - 4} r={3.5} fill="#94A3B8" />
+                        </>
+                      )}
+                      <polygon
+                        points={`${fx1},${trackY + 4} ${bx1},${backY + 4} ${bx1},${curBottomY - 18} ${fx1},${curBottomY}`}
+                        fill={shadeColor(baseColor, -14)}
+                        opacity={0.78}
+                      />
+                      {hnhHasMeshTop && (
+                        <polygon
+                          points={`${fx1},${trackY + 4} ${bx1},${backY + 4} ${bx1},${backY + 4 + meshH * 0.72} ${fx1},${trackY + 4 + meshH}`}
+                          fill="url(#hnhMeshPat)"
+                        />
+                      )}
+                      <line x1={bx1} y1={backY} x2={fx1 + 14} y2={trackY} stroke="#D8DEE6" strokeWidth={5.5} strokeLinecap="round" />
+                      <line x1={bx1} y1={backY} x2={fx1 + 14} y2={trackY} stroke="#FFFFFF" strokeWidth={2} />
+                    </g>
+                  )}
+
+                  {(isL || isU) && (
+                    <g>
+                      {hnhHasPipes && (
+                        <>
+                          <line x1={bx2} y1={ceilY - 4} x2={bx2} y2={backY} stroke="#B8C2CC" strokeWidth={3} />
+                          <circle cx={bx2} cy={ceilY - 4} r={3.5} fill="#94A3B8" />
+                        </>
+                      )}
+                      <polygon
+                        points={`${fx2},${trackY + 4} ${bx2},${backY + 4} ${bx2},${curBottomY - 18} ${fx2},${curBottomY}`}
+                        fill={shadeColor(baseColor, -18)}
+                        opacity={0.82}
+                      />
+                      {hnhHasMeshTop && (
+                        <polygon
+                          points={`${fx2},${trackY + 4} ${bx2},${backY + 4} ${bx2},${backY + 4 + meshH * 0.72} ${fx2},${trackY + 4 + meshH}`}
+                          fill="url(#hnhMeshPat)"
+                        />
+                      )}
+                      <line x1={bx2} y1={backY} x2={fx2 - 14} y2={trackY} stroke="#D8DEE6" strokeWidth={5.5} strokeLinecap="round" />
+                      <line x1={bx2} y1={backY} x2={fx2 - 14} y2={trackY} stroke="#FFFFFF" strokeWidth={2} />
+                    </g>
+                  )}
+
+                  {hnhHasPipes && (
+                    <g>
+                      {[0, 0.33, 0.67, 1].map((t, i) => {
+                        const px = fx1 + (fx2 - fx1) * t;
+                        return (
+                          <g key={i}>
+                            <line x1={px} y1={ceilY - 2} x2={px} y2={trackY} stroke="#AEB8C4" strokeWidth={3.2} />
+                            <line x1={px - 0.6} y1={ceilY - 2} x2={px - 0.6} y2={trackY} stroke="#FFFFFF" strokeWidth={0.9} opacity={0.7} />
+                            <rect x={px - 5} y={ceilY - 5} width={10} height={4} rx={1} fill="#94A3B8" />
+                            <rect x={px - 4} y={trackY - 5} width={8} height={5} rx={1} fill="#94A3B8" />
+                          </g>
+                        );
+                      })}
+                    </g>
+                  )}
+
+                  <rect x={fx1 - 2} y={trackY - 3.5} width={fx2 - fx1 + 4} height={7} rx={3} fill="#DCE2E8" stroke="#94A3B8" strokeWidth={0.8} />
+                  <line x1={fx1} y1={trackY - 1.2} x2={fx2} y2={trackY - 1.2} stroke="#FFFFFF" strokeWidth={1.6} />
+
+                  {Array.from({ length: Math.max(4, Math.floor((fx2 - fx1) / 14)) }).map((_, i) => {
+                    const cx = fx1 + 8 + i * 14;
+                    if (cx > fx2 - 6) return null;
+                    return <circle key={i} cx={cx} cy={trackY + 4.5} r={1.8} fill="#64748B" />;
+                  })}
+
+                  <g>
+                    {Array.from({ length: folds }).map((_, idx) => {
+                      const x = curtainX1 + idx * foldW;
+                      return (
+                        <g key={idx}>
+                          <rect
+                            x={x}
+                            y={trackY + 6 + meshH}
+                            width={foldW + 0.6}
+                            height={curBottomY - (trackY + 6 + meshH)}
+                            fill="url(#hnhFabFold)"
+                          />
+                          {hnhHasMeshTop ? (
+                            <>
+                              <rect x={x} y={trackY + 6} width={foldW + 0.6} height={meshH} fill={shadeColor(baseColor, 26)} opacity={0.45} />
+                              <rect x={x} y={trackY + 6} width={foldW + 0.6} height={meshH} fill="url(#hnhMeshPat)" />
+                            </>
+                          ) : (
+                            <rect x={x} y={trackY + 6} width={foldW + 0.6} height={12} fill="url(#hnhFabFold)" />
+                          )}
+                          <line x1={x + foldW * 0.5} y1={trackY + 6} x2={x + foldW * 0.5} y2={trackY + 13} stroke={fabDark} strokeWidth={0.9} opacity={0.55} />
+                        </g>
+                      );
+                    })}
+                    {hnhHasMeshTop && (
+                      <line x1={curtainX1} y1={trackY + 6 + meshH} x2={curtainX2} y2={trackY + 6 + meshH} stroke={shadeColor(baseColor, -22)} strokeWidth={1.3} opacity={0.65} />
+                    )}
+                    <rect x={curtainX1} y={curBottomY + 2} width={curtainSpan} height={5} rx={2} fill="#000000" opacity={0.09} />
+                  </g>
+
+                  <g transform="translate(14, 14)">
+                    <rect x={0} y={0} width={78} height={54} rx={5} fill="#FFFFFF" opacity={0.92} stroke="#DCE2E8" />
+                    <text x={39} y={11} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#1E5C53">
+                      DENAH {activeHnhShape === 'u_type' ? 'U' : activeHnhShape === 'l_type' ? 'L' : 'LURUS'}
+                    </text>
+                    {isU ? (
+                      <path d="M 20 20 L 20 38 Q 20 44 26 44 L 52 44 Q 58 44 58 38 L 58 20" fill="none" stroke="#1E5C53" strokeWidth={2.8} strokeLinecap="round" />
+                    ) : isL ? (
+                      <path d="M 20 40 L 50 40 Q 58 40 58 32 L 58 20" fill="none" stroke="#1E5C53" strokeWidth={2.8} strokeLinecap="round" />
+                    ) : (
+                      <line x1={16} y1={34} x2={62} y2={34} stroke="#1E5C53" strokeWidth={2.8} strokeLinecap="round" />
+                    )}
+                    <rect x={16} y={18} width={5} height={4} fill="#EAB308" opacity={isU ? 1 : 0} />
+                    <rect x={56} y={18} width={5} height={4} fill="#EAB308" opacity={isU || isL ? 1 : 0} />
+                  </g>
+
+                  <g>
+                    <rect x={canvasW / 2 - 74} y={floorY + 11} width={148} height={16} rx={4} fill="#FFFFFF" stroke="#E2E5EC" />
+                    <text x={canvasW / 2} y={floorY + 22} textAnchor="middle" fontSize={9} fontWeight={600} fill="#141921" fontFamily="monospace">
+                      L {safeW} cm{sideLabel ? ` · ${sideLabel}` : ''}
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+        ) : isJipproll ? (
+          /* Dedicated Jipproll Framed Roller Blinds SVG Scene (Top Cassette + Full Perimeter Frame) */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={`Simulasi Jipproll ${activeJipprollModel} lebar ${safeW} kali tinggi ${safeH} cm`}
+          >
+            {(() => {
+              const aspect = Math.min(2.15, Math.max(0.85, safeW / Math.max(100, safeH)));
+              const maxFrameW = 318;
+              const maxFrameH = 192;
+              let frameW = maxFrameW;
+              let frameH = frameW / aspect;
+              if (frameH > maxFrameH) {
+                frameH = maxFrameH;
+                frameW = frameH * aspect;
+              }
+              const fx = (canvasW - frameW) / 2;
+              const fy = 40 + (maxFrameH - frameH) / 2;
+
+              const is120 = activeJipprollModel === '120';
+              const boxH = is120 ? 22 : 18;
+              const sideW = is120 ? 11 : 9;
+              const bottomFrameH = is120 ? 9 : 7;
+
+              const innerX = fx + sideW;
+              const innerY = fy + boxH;
+              const innerW = frameW - sideW * 2;
+              const innerH = frameH - boxH - bottomFrameH;
+
+              const closeRatio = Math.max(0, Math.min(1, 1 - openness / 100));
+              const fabricH = Math.max(10, innerH * closeRatio);
+              const railH = 11;
+              const fabricBodyH = Math.max(0, fabricH - railH);
+
+              const skyTop =
+                lightMode === 'malam'
+                  ? '#111827'
+                  : lightMode === 'sore'
+                  ? '#EB9460'
+                  : '#9AD0F5';
+              const skyBottom =
+                lightMode === 'malam'
+                  ? '#263348'
+                  : lightMode === 'sore'
+                  ? '#FCE0B2'
+                  : '#EAF6FD';
+
+              const fabDark = shadeColor(baseColor, -24);
+              const fabLight = shadeColor(baseColor, 16);
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="jippSky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={skyTop} />
+                      <stop offset="100%" stopColor={skyBottom} />
+                    </linearGradient>
+                    <linearGradient id="jippBox" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#464D52" />
+                      <stop offset="45%" stopColor="#2F3539" />
+                      <stop offset="100%" stopColor="#1F2427" />
+                    </linearGradient>
+                    <linearGradient id="jippSideL" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#202528" />
+                      <stop offset="55%" stopColor="#3B4247" />
+                      <stop offset="100%" stopColor="#252B2F" />
+                    </linearGradient>
+                    <linearGradient id="jippFabric" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor={fabDark} />
+                      <stop offset="12%" stopColor={baseColor} />
+                      <stop offset="50%" stopColor={fabLight} />
+                      <stop offset="88%" stopColor={baseColor} />
+                      <stop offset="100%" stopColor={fabDark} />
+                    </linearGradient>
+                    <clipPath id="jippOpenClip">
+                      <rect x={innerX} y={innerY} width={innerW} height={innerH} />
+                    </clipPath>
+                  </defs>
+
+                  {/* Soft architectural shadow behind perimeter frame */}
+                  <rect
+                    x={fx - 2}
+                    y={fy + 4}
+                    width={frameW + 4}
+                    height={frameH + 6}
+                    rx={2}
+                    fill="#000000"
+                    opacity={0.14}
+                  />
+
+                  {/* Wall recess / window opening behind Jipproll */}
+                  <g clipPath="url(#jippOpenClip)">
+                    <rect x={innerX} y={innerY} width={innerW} height={innerH} fill="url(#jippSky)" />
+                    {/* Subtle distant exterior horizon / greenery */}
+                    <path
+                      d={`M ${innerX} ${innerY + innerH * 0.78} Q ${innerX + innerW * 0.3} ${innerY + innerH * 0.72} ${innerX + innerW * 0.6} ${innerY + innerH * 0.79} T ${innerX + innerW} ${innerY + innerH * 0.74} L ${innerX + innerW} ${innerY + innerH} L ${innerX} ${innerY + innerH} Z`}
+                      fill={lightMode === 'malam' ? '#1A2634' : lightMode === 'sore' ? '#6D685A' : '#8BA98D'}
+                      opacity={0.55}
+                    />
+                    <rect
+                      x={innerX}
+                      y={innerY + innerH * 0.85}
+                      width={innerW}
+                      height={innerH * 0.15}
+                      fill={lightMode === 'malam' ? '#151D26' : '#C8C5BC'}
+                      opacity={0.45}
+                    />
+                    {/* Faint glass diagonal sheen */}
+                    <polygon
+                      points={`${innerX + innerW * 0.12},${innerY} ${innerX + innerW * 0.32},${innerY} ${innerX + innerW * 0.08},${innerY + innerH} ${innerX},${innerY + innerH}`}
+                      fill="#FFFFFF"
+                      opacity={lightMode === 'malam' ? 0.05 : 0.18}
+                    />
+                    {/* Interior window mullion hint */}
+                    <line
+                      x1={innerX + innerW * 0.5}
+                      y1={innerY}
+                      x2={innerX + innerW * 0.5}
+                      y2={innerY + innerH}
+                      stroke={lightMode === 'malam' ? '#364152' : '#FFFFFF'}
+                      strokeWidth={1.2}
+                      opacity={0.45}
+                    />
+
+                    {/* Taut Roller Fabric Sheet rolling cleanly inside perimeter frame */}
+                    <g>
+                      <rect
+                        x={innerX}
+                        y={innerY}
+                        width={innerW}
+                        height={fabricBodyH}
+                        fill="url(#jippFabric)"
+                      />
+                      {/* Subtle woven horizontal texture */}
+                      {Array.from({ length: Math.max(0, Math.floor(fabricBodyH / 10)) }).map(
+                        (_, idx) => (
+                          <line
+                            key={idx}
+                            x1={innerX}
+                            y1={innerY + (idx + 1) * 10}
+                            x2={innerX + innerW}
+                            y2={innerY + (idx + 1) * 10}
+                            stroke="#FFFFFF"
+                            strokeWidth={0.45}
+                            opacity={0.07}
+                          />
+                        )
+                      )}
+                      {/* Side sealed guide seam highlights */}
+                      <rect
+                        x={innerX}
+                        y={innerY}
+                        width={2.5}
+                        height={fabricH}
+                        fill="#111518"
+                        opacity={0.35}
+                      />
+                      <rect
+                        x={innerX + innerW - 2.5}
+                        y={innerY}
+                        width={2.5}
+                        height={fabricH}
+                        fill="#111518"
+                        opacity={0.35}
+                      />
+                      {/* Bottom weighted horizontal bar (roller hem bar) */}
+                      <rect
+                        x={innerX}
+                        y={innerY + fabricBodyH}
+                        width={innerW}
+                        height={railH}
+                        fill="url(#jippBox)"
+                      />
+                      <line
+                        x1={innerX}
+                        y1={innerY + fabricBodyH + 1}
+                        x2={innerX + innerW}
+                        y2={innerY + fabricBodyH + 1}
+                        stroke="#6C757D"
+                        strokeWidth={0.9}
+                        opacity={0.6}
+                      />
+                      <line
+                        x1={innerX}
+                        y1={innerY + fabricH}
+                        x2={innerX + innerW}
+                        y2={innerY + fabricH}
+                        stroke="#000000"
+                        strokeWidth={1.2}
+                        opacity={0.35}
+                      />
+                    </g>
+                  </g>
+
+                  {/* Full Perimeter Aluminum Frame (matches SharpPoint Jipproll Page 5 photo) */}
+                  {/* Left Side Channel */}
+                  <rect x={fx} y={fy + boxH} width={sideW} height={frameH - boxH} fill="url(#jippSideL)" />
+                  <line
+                    x1={fx + sideW - 1}
+                    y1={fy + boxH}
+                    x2={fx + sideW - 1}
+                    y2={fy + frameH - bottomFrameH}
+                    stroke="#111518"
+                    strokeWidth={1}
+                  />
+                  {/* Right Side Channel */}
+                  <rect
+                    x={fx + frameW - sideW}
+                    y={fy + boxH}
+                    width={sideW}
+                    height={frameH - boxH}
+                    fill="url(#jippSideL)"
+                  />
+                  <line
+                    x1={fx + frameW - sideW + 1}
+                    y1={fy + boxH}
+                    x2={fx + frameW - sideW + 1}
+                    y2={fy + frameH - bottomFrameH}
+                    stroke="#111518"
+                    strokeWidth={1}
+                  />
+                  {/* Bottom Frame Sill */}
+                  <rect
+                    x={fx}
+                    y={fy + frameH - bottomFrameH}
+                    width={frameW}
+                    height={bottomFrameH}
+                    fill="url(#jippBox)"
+                  />
+                  <line
+                    x1={fx}
+                    y1={fy + frameH - bottomFrameH + 0.8}
+                    x2={fx + frameW}
+                    y2={fy + frameH - bottomFrameH + 0.8}
+                    stroke="#7B848B"
+                    strokeWidth={0.8}
+                    opacity={0.6}
+                  />
+                  {/* Top Cassette Box (wider slight overhang lip like brochure) */}
+                  <rect
+                    x={fx - 3}
+                    y={fy}
+                    width={frameW + 6}
+                    height={boxH}
+                    rx={1.5}
+                    fill="url(#jippBox)"
+                  />
+                  <rect
+                    x={fx - 4}
+                    y={fy - 1}
+                    width={frameW + 8}
+                    height={3.5}
+                    rx={1}
+                    fill="#555E64"
+                  />
+                  <line
+                    x1={fx - 2}
+                    y1={fy + boxH - 1.5}
+                    x2={fx + frameW + 2}
+                    y2={fy + boxH - 1.5}
+                    stroke="#101315"
+                    strokeWidth={1.2}
+                  />
+
+                  {/* Manual Stick or Motorized indicator */}
+                  {jipprollIsMotorized ? (
+                    <g transform={`translate(${fx + frameW - 44}, ${fy + 5})`}>
+                      <rect x={0} y={0} width={34} height={11} rx={2.5} fill="#1E5C53" />
+                      <text
+                        x={17}
+                        y={8}
+                        textAnchor="middle"
+                        fontSize={6.5}
+                        fontWeight={700}
+                        fill="#FFFFFF"
+                        letterSpacing="0.04em"
+                      >
+                        MOTOR
+                      </text>
+                    </g>
+                  ) : (
+                    activeJipprollModel === '110' && (
+                      <g>
+                        {/* Manual pull stick rod beside right channel */}
+                        <line
+                          x1={fx + frameW + 9}
+                          y1={fy + boxH + 2}
+                          x2={fx + frameW + 9}
+                          y2={fy + Math.min(frameH - 6, boxH + 78)}
+                          stroke="#4A5258"
+                          strokeWidth={2.2}
+                          strokeLinecap="round"
+                        />
+                        <circle
+                          cx={fx + frameW + 9}
+                          cy={fy + Math.min(frameH - 6, boxH + 78)}
+                          r={3}
+                          fill="#2B3035"
+                        />
+                        <text
+                          x={fx + frameW + 9}
+                          y={fy + Math.min(frameH - 6, boxH + 78) + 12}
+                          textAnchor="middle"
+                          fontSize={7.5}
+                          fontWeight={600}
+                          fill="#525B6B"
+                        >
+                          Stick
+                        </text>
+                      </g>
+                    )
+                  )}
+
+                  {/* Dimension Labels */}
+                  <text
+                    x={canvasW / 2}
+                    y={fy - 10}
+                    textAnchor="middle"
+                    fontSize={9.5}
+                    fontWeight={600}
+                    fill="#1E5C53"
+                  >
+                    JIPPROLL {activeJipprollModel} · FRAME KELILING {is120 ? '120 MM' : '110 MM'}
+                  </text>
+
+                  {/* Width callout bottom */}
+                  <g>
+                    <line
+                      x1={fx}
+                      y1={fy + frameH + 16}
+                      x2={fx + frameW}
+                      y2={fy + frameH + 16}
+                      stroke="#525B6B"
+                      strokeWidth={0.9}
+                    />
+                    <line
+                      x1={fx}
+                      y1={fy + frameH + 12}
+                      x2={fx}
+                      y2={fy + frameH + 20}
+                      stroke="#525B6B"
+                      strokeWidth={0.9}
+                    />
+                    <line
+                      x1={fx + frameW}
+                      y1={fy + frameH + 12}
+                      x2={fx + frameW}
+                      y2={fy + frameH + 20}
+                      stroke="#525B6B"
+                      strokeWidth={0.9}
+                    />
+                    <rect
+                      x={canvasW / 2 - 28}
+                      y={fy + frameH + 9}
+                      width={56}
+                      height={13}
+                      rx={3}
+                      fill="#FFFFFF"
+                      stroke="#E2E5EC"
+                    />
+                    <text
+                      x={canvasW / 2}
+                      y={fy + frameH + 18.5}
+                      textAnchor="middle"
+                      fontSize={9}
+                      fontWeight={600}
+                      fill="#141921"
+                      fontFamily="monospace"
+                    >
+                      L {safeW} cm
+                    </text>
+                  </g>
+
+                  {/* Height callout left */}
+                  <g>
+                    <line
+                      x1={fx - 14}
+                      y1={fy}
+                      x2={fx - 14}
+                      y2={fy + frameH}
+                      stroke="#525B6B"
+                      strokeWidth={0.9}
+                    />
+                    <line
+                      x1={fx - 18}
+                      y1={fy}
+                      x2={fx - 10}
+                      y2={fy}
+                      stroke="#525B6B"
+                      strokeWidth={0.9}
+                    />
+                    <line
+                      x1={fx - 18}
+                      y1={fy + frameH}
+                      x2={fx - 10}
+                      y2={fy + frameH}
+                      stroke="#525B6B"
+                      strokeWidth={0.9}
+                    />
+                    <text
+                      x={fx - 21}
+                      y={fy + frameH / 2}
+                      textAnchor="middle"
+                      fontSize={9}
+                      fontWeight={600}
+                      fill="#141921"
+                      fontFamily="monospace"
+                      transform={`rotate(-90, ${fx - 21}, ${fy + frameH / 2})`}
+                    >
+                      T {safeH} cm
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+        ) : isSkylight ? (
           /* Dedicated Perspective Glass Roof / Skylight Atrium SVG Scene */
           <svg
             viewBox={`0 0 ${canvasW} ${canvasH}`}
@@ -2600,8 +4056,409 @@ export function WindowVisualizer({
 
       {/* Controls footer: fabric color, wall swatches & openness */}
       <div className="px-4 py-3 border-t border-[#E2E5EC] bg-[#FAFBFC] space-y-3">
-        {/* Controls khusus Skylight Flat & Roman */}
-        {isSkylight ? (
+        {/* Controls khusus Kanopi Lipat & Permanen */}
+        {isKanopi ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
+              {activeKanopiKind === 'lipat' ? (
+                <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                  {(
+                    [
+                      { id: 'lengkung', label: 'Lipat Lengkung' },
+                      { id: 'standart', label: 'Lipat Standart' },
+                    ] as { id: 'lengkung' | 'standart'; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setKanopiLipatModel(opt.id)}
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                        activeKanopiLipatModel === opt.id
+                          ? 'bg-white text-[#141921] shadow-xs'
+                          : 'text-[#525B6B] hover:text-[#141921]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                  {([1, 2, 3, 4, 5, 6] as (1 | 2 | 3 | 4 | 5 | 6)[]).map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setKanopiPermanenModel(num)}
+                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                        activeKanopiPermanenModel === num
+                          ? 'bg-white text-[#141921] shadow-xs'
+                          : 'text-[#525B6B] hover:text-[#141921]'
+                      }`}
+                    >
+                      M{num}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setKanopiPiping(!activeKanopiPiping)}
+                className={`px-2.5 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap ${
+                  activeKanopiPiping
+                    ? 'border-[#1E5C53] bg-[#1E5C53]/8 text-[#1E5C53]'
+                    : 'border-[#E2E5EC] bg-white text-[#525B6B]'
+                }`}
+              >
+                {activeKanopiPiping ? 'Lis Putih: Aktif' : 'Lis Putih: Mati'}
+              </button>
+            </div>
+
+            {activeKanopiKind === 'lipat' && (
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between text-[11px] mb-1">
+                  <span className="font-medium text-[#525B6B]">Posisi Lipatan Kanopi</span>
+                  <span className="font-mono font-semibold text-[#141921] tabular-nums">
+                    {openness <= 10
+                      ? 'Terbuka Penuh'
+                      : openness >= 90
+                      ? 'Tertutup / Terlipat'
+                      : openness >= 40 && openness <= 60
+                      ? '½ Terbuka'
+                      : `${100 - openness}% Terbuka`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={openness}
+                  onChange={(e) => setOpenness(Number(e.target.value))}
+                  className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                  aria-label="Posisi lipatan Kanopi Lipat"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#525B6B] mr-1">Warna Kanvas:</span>
+                {[
+                  { hex: '#008C6A', label: 'Hijau SharpPoint' },
+                  { hex: '#1E5C53', label: 'Hijau Botol' },
+                  { hex: '#88343B', label: 'Marun' },
+                  { hex: '#1F3A52', label: 'Navy' },
+                  { hex: '#262B30', label: 'Hitam' },
+                  { hex: '#5D4037', label: 'Cokelat' },
+                  { hex: '#B48E6D', label: 'Krem' },
+                ].map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => setFabricColor(c.hex)}
+                    title={c.label}
+                    aria-label={`Pilih warna kanvas ${c.label}`}
+                    className={`w-5 h-5 rounded-full border transition-transform ${
+                      (activeFabricOverride || '#008C6A').toLowerCase() === c.hex.toLowerCase()
+                        ? 'border-[#1E5C53] ring-2 ring-[#1E5C53]/35 scale-110'
+                        : 'border-[#CBD2DC] hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
+              {activeFabricOverride && (
+                <button
+                  type="button"
+                  onClick={() => setFabricColor(null)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#525B6B] hover:text-[#141921]"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        ) : isAwning ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: 'wave', label: 'Gelombang' },
+                    { id: 'straight', label: 'Lurus' },
+                  ] as { id: 'wave' | 'straight'; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setAwningValance(opt.id)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeAwningValance === opt.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {[
+                  { val: false, label: 'Polos' },
+                  { val: true, label: 'Garis-garis' },
+                ].map((opt) => (
+                  <button
+                    key={String(opt.val)}
+                    type="button"
+                    onClick={() => setAwningStriped(opt.val)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeAwningStriped === opt.val
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between text-[11px] mb-1">
+                <span className="font-medium text-[#525B6B]">Ekstensi / Bukaan Awning</span>
+                <span className="font-mono font-semibold text-[#141921] tabular-nums">
+                  {openness <= 5
+                    ? 'Terbentang Penuh (100%)'
+                    : openness >= 95
+                    ? 'Tergulung Rapat'
+                    : `${100 - openness}% Terbentang`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={openness}
+                onChange={(e) => setOpenness(Number(e.target.value))}
+                className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                aria-label="Ekstensi atau bukaan Awning"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#525B6B] mr-1">Warna Kanvas:</span>
+                {[
+                  { hex: '#EAB308', label: 'Kuning Kafe' },
+                  { hex: '#262B30', label: 'Hitam' },
+                  { hex: '#64748B', label: 'Abu-Abu' },
+                  { hex: '#1E5C53', label: 'Hijau Botol' },
+                  { hex: '#88343B', label: 'Marun' },
+                  { hex: '#1F3A52', label: 'Navy' },
+                  { hex: '#B48E6D', label: 'Terracotta' },
+                ].map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => setFabricColor(c.hex)}
+                    title={c.label}
+                    aria-label={`Pilih warna kanvas ${c.label}`}
+                    className={`w-5 h-5 rounded-full border transition-transform ${
+                      (activeFabricOverride || '#EAB308').toLowerCase() === c.hex.toLowerCase()
+                        ? 'border-[#1E5C53] ring-2 ring-[#1E5C53]/35 scale-110'
+                        : 'border-[#CBD2DC] hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
+              {activeFabricOverride && (
+                <button
+                  type="button"
+                  onClick={() => setFabricColor(null)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#525B6B] hover:text-[#141921]"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        ) : isHnh ? (
+          /* Controls khusus Hospital & Hotel Track (H&H) */
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: 'straight', label: 'Lurus (--)' },
+                    { id: 'l_type', label: 'L Type' },
+                    { id: 'u_type', label: 'U Type' },
+                  ] as { id: 'straight' | 'l_type' | 'u_type'; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setHnhShape(opt.id)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeHnhShape === opt.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-[#525B6B]">
+                {hnhHasPipes ? 'Gantung Connecting Pipe' : 'Tempel Plafon/Dinding'}
+              </span>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between text-[11px] mb-1">
+                <span className="font-medium text-[#525B6B]">Bukaan Gorden Sekat (Geser)</span>
+                <span className="font-mono font-semibold text-[#141921] tabular-nums">
+                  {openness === 0
+                    ? 'Tertutup Penuh (0%)'
+                    : openness >= 80
+                    ? 'Tersibak (Terbuka)'
+                    : `${openness}% Terbuka`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={85}
+                value={Math.min(85, openness)}
+                onChange={(e) => setOpenness(Number(e.target.value))}
+                className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                aria-label="Persentase bukaan gorden sekat H&H"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#525B6B] mr-1">Warna Kain:</span>
+                {['#E9C9B3', '#C9DED8', '#D6E4F0', '#E8E3D9', '#8E99A2', '#6B8B83'].map((hex) => {
+                  const selected = baseColor.toLowerCase() === hex.toLowerCase();
+                  return (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setFabricColor(hex)}
+                      className={`w-5 h-5 rounded-full border transition-transform ${
+                        selected
+                          ? 'ring-2 ring-offset-1 ring-[#1E5C53] border-white scale-110'
+                          : 'border-black/15 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                      aria-label={`Warna kain ${hex}`}
+                    />
+                  );
+                })}
+              </div>
+              {activeFabricOverride && (
+                <button
+                  type="button"
+                  onClick={() => setFabricColor(null)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#525B6B] hover:text-[#141921]"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        ) : isJipproll ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: '110', label: 'Jipproll 110' },
+                    { id: '120', label: 'Jipproll 120' },
+                  ] as { id: '110' | '120'; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setJipprollModel(opt.id)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeJipprollModel === opt.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-[#525B6B]">
+                Roller dalam frame keliling · {jipprollIsMotorized ? 'Motorized' : 'Manual'}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between text-[11px] mb-1">
+                  <span className="font-medium text-[#525B6B]">Bukaan Jipproll (Naik / Turun)</span>
+                  <span className="font-mono font-semibold text-[#141921] tabular-nums">
+                    {openness === 0
+                      ? 'Tertutup Penuh (0%)'
+                      : openness >= 95
+                      ? 'Terbuka Penuh (100%)'
+                      : `${openness}% Terbuka`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={openness}
+                  onChange={(e) => setOpenness(Number(e.target.value))}
+                  className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                  aria-label="Persentase bukaan Jipproll"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#525B6B] mr-1">Warna Kain:</span>
+                {FABRIC_PRESETS.slice(0, 7).map((preset) => {
+                  const selected = baseColor.toLowerCase() === preset.hex.toLowerCase();
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setFabricColor(preset.hex)}
+                      title={preset.name}
+                      className={`w-5 h-5 rounded-full border transition-transform ${
+                        selected
+                          ? 'ring-2 ring-offset-1 ring-[#1E5C53] border-white scale-110'
+                          : 'border-black/15 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: preset.hex }}
+                      aria-label={`Warna kain ${preset.name}`}
+                    />
+                  );
+                })}
+              </div>
+              {activeFabricOverride && (
+                <button
+                  type="button"
+                  onClick={() => setFabricColor(null)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#525B6B] hover:text-[#141921]"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        ) : isSkylight ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
               <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
