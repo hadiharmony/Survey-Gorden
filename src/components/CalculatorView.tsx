@@ -2141,6 +2141,13 @@ export function CalculatorView({
                 ? false
                 : draft.includeBoxCover
             }
+            slatWidthMm={
+              isVenetianMode
+                ? selectedVenetianVariant.slatWidthMm
+                : isWoodenMode
+                ? selectedWoodenVariant.slatWidthMm
+                : undefined
+            }
             fabricColorOverride={draft.customFabricColor}
             onChangeFabricColor={(hex) => onChangeDraft({ customFabricColor: hex })}
           />

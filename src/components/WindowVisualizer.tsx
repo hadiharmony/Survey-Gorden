@@ -19,6 +19,7 @@ interface WindowVisualizerProps {
   sheerProduct?: CatalogItem;
   includeRail: boolean;
   includeBoxCover: boolean;
+  slatWidthMm?: number;
   fabricColorOverride?: string | null;
   onChangeFabricColor?: (hex: string | null) => void;
 }
@@ -46,6 +47,7 @@ export function WindowVisualizer({
   sheerProduct,
   includeRail,
   includeBoxCover,
+  slatWidthMm,
   fabricColorOverride,
   onChangeFabricColor,
 }: WindowVisualizerProps) {
@@ -53,6 +55,8 @@ export function WindowVisualizer({
   const [localFabricHex, setLocalFabricHex] = useState<string | null>(null);
   const [lightMode, setLightMode] = useState<DayLight>('siang');
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
+  // -90° = tutup kiri/bawah, 0° = bilah lurus terbuka penuh, +90° = tutup kanan/atas
+  const [slatTilt, setSlatTilt] = useState(-70);
 
   const activeFabricOverride =
     onChangeFabricColor !== undefined ? fabricColorOverride ?? null : localFabricHex;
@@ -109,6 +113,33 @@ export function WindowVisualizer({
   const lightFold = shadeColor(baseColor, 24);
   const sheerHex = sheerProduct?.colorHex || '#F3EFE6';
 
+  const isVertical = product.category === 'vertical';
+  const isHorizontalBlind = product.category === 'wooden' || product.category === 'venetian';
+  const hasTiltControl = isVertical || isHorizontalBlind;
+
+  // Tilt physics: -90° closed (left/down), 0° flat open (edge-on), +90° closed (right/up)
+  const tiltRad = (slatTilt * Math.PI) / 180;
+  const closedFactor = Math.abs(Math.sin(tiltRad));
+  const tiltDir = Math.sin(tiltRad); // negative = left/down, positive = right/up
+
+  const tiltStatusLabel = (() => {
+    if (Math.abs(slatTilt) <= 5) return 'Terbuka Lurus';
+    if (Math.abs(slatTilt) >= 85) {
+      if (isVertical) return slatTilt < 0 ? 'Tutup Kiri' : 'Tutup Kanan';
+      return slatTilt < 0 ? 'Tutup Bawah' : 'Tutup Atas';
+    }
+    if (isVertical) return slatTilt < 0 ? 'Serong Kiri' : 'Serong Kanan';
+    return slatTilt < 0 ? 'Miring Bawah' : 'Miring Atas';
+  })();
+
+  // Shading tuned for directional rotation
+  const slatLight = shadeColor(baseColor, 26);
+  const slatMid = baseColor;
+  const slatDark = shadeColor(baseColor, -30);
+  const slatDeep = shadeColor(baseColor, -48);
+  const woodEdge = shadeColor(baseColor, -20);
+  const tapeColor = shadeColor(baseColor, -52);
+
   return (
     <div className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden">
       <div className="px-4 py-3 border-b border-[#E2E5EC] flex flex-wrap items-center justify-between gap-2">
@@ -160,6 +191,28 @@ export function WindowVisualizer({
               <stop offset="0%" stopColor={sheerHex} stopOpacity="0.65" />
               <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.45" />
               <stop offset="100%" stopColor={sheerHex} stopOpacity="0.72" />
+            </linearGradient>
+            {/* Vertical blind vane shading depending on tilt direction */}
+            <linearGradient id="vaneGradLeft" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={slatDark} />
+              <stop offset="42%" stopColor={slatMid} />
+              <stop offset="100%" stopColor={slatLight} />
+            </linearGradient>
+            <linearGradient id="vaneGradRight" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={slatLight} />
+              <stop offset="58%" stopColor={slatMid} />
+              <stop offset="100%" stopColor={slatDark} />
+            </linearGradient>
+            {/* Horizontal slat shading depending on tilt direction (down = privacy, up = anti-glare) */}
+            <linearGradient id="slatGradDown" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={slatLight} />
+              <stop offset="55%" stopColor={slatMid} />
+              <stop offset="100%" stopColor={slatDark} />
+            </linearGradient>
+            <linearGradient id="slatGradUp" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={slatDark} />
+              <stop offset="52%" stopColor={slatMid} />
+              <stop offset="100%" stopColor={slatLight} />
             </linearGradient>
             <pattern id="zebraMask" width="16" height="16" patternUnits="userSpaceOnUse">
               <rect width="16" height="8" fill={baseColor} />
@@ -325,51 +378,300 @@ export function WindowVisualizer({
             </g>
           ) : product.category === 'vertical' ? (
             <g>
-              <rect x={covX} y={covY} width={covW} height="7" fill="#D4D8DF" stroke="#8C939E" strokeWidth="1" />
               {(() => {
                 const count = Math.max(8, Math.round(covW / 12));
                 const covered = covW * (1 - openFrac * 0.72);
-                const vw = covered / count;
-                return Array.from({ length: count }).map((_, i) => (
-                  <rect
-                    key={`vb-${i}`}
-                    x={covX + i * vw}
-                    y={covY + 7}
-                    width={Math.max(4, vw - 1.5)}
-                    height={covH - 7}
-                    fill={i % 2 === 0 ? baseColor : shadeColor(baseColor, 14)}
-                    stroke={shadeColor(baseColor, -22)}
-                    strokeWidth="0.4"
-                  />
-                ));
+                const pitch = covered / count;
+                // Each vane rotates around its center vertical axis.
+                // 1.12 factor creates realistic slight overlap at ±90°.
+                const vaneFaceW = Math.max(2, pitch * 1.12 * closedFactor);
+                const vaneFill =
+                  Math.abs(slatTilt) <= 4
+                    ? slatDeep
+                    : tiltDir < 0
+                    ? 'url(#vaneGradLeft)'
+                    : 'url(#vaneGradRight)';
+                const shadowShift = tiltDir * 2.2;
+                const bottomY = covY + covH - 2;
+                return (
+                  <g>
+                    {/* Subtle directional shadow across window glass behind closed/angled vanes */}
+                    {lightMode !== 'malam' && closedFactor > 0.15 && (
+                      <rect
+                        x={covX}
+                        y={covY + 7}
+                        width={covered}
+                        height={covH - 8}
+                        fill="#0F172A"
+                        fillOpacity={closedFactor * 0.1}
+                      />
+                    )}
+                    {/* Bottom link chain connecting vane bases */}
+                    <line
+                      x1={covX + pitch / 2}
+                      y1={bottomY - 6}
+                      x2={covX + covered - pitch / 2}
+                      y2={bottomY - 6}
+                      stroke="#CBD2DC"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                    />
+                    {/* Rotating vertical vanes */}
+                    {Array.from({ length: count }).map((_, i) => {
+                      const cx = covX + i * pitch + pitch / 2;
+                      const vx = cx - vaneFaceW / 2;
+                      const spineX = tiltDir < 0 ? vx : vx + vaneFaceW - 1.1;
+                      return (
+                        <g key={`vb-${i}`}>
+                          {/* Vane cast shadow */}
+                          {lightMode !== 'malam' && closedFactor > 0.25 && (
+                            <rect
+                              x={vx + shadowShift}
+                              y={covY + 8}
+                              width={vaneFaceW}
+                              height={covH - 9}
+                              fill="#0F172A"
+                              fillOpacity={0.09}
+                            />
+                          )}
+                          {/* Rotating vane body */}
+                          <rect
+                            x={vx}
+                            y={covY + 7}
+                            width={vaneFaceW}
+                            height={covH - 9}
+                            fill={vaneFill}
+                            stroke={slatDeep}
+                            strokeOpacity={0.35}
+                            strokeWidth="0.4"
+                          />
+                          {/* Leading edge highlight/shadow showing rotation direction */}
+                          {closedFactor > 0.18 && (
+                            <rect
+                              x={spineX}
+                              y={covY + 7}
+                              width="1.1"
+                              height={covH - 9}
+                              fill={tiltDir < 0 ? slatDeep : slatLight}
+                              fillOpacity={0.55}
+                            />
+                          )}
+                          {/* Subtle bottom weight clip */}
+                          <rect
+                            x={cx - Math.max(1.2, vaneFaceW * 0.25)}
+                            y={bottomY - 7}
+                            width={Math.max(2.4, vaneFaceW * 0.5)}
+                            height="3"
+                            rx="0.5"
+                            fill="#E6E8EC"
+                            fillOpacity={0.75}
+                          />
+                        </g>
+                      );
+                    })}
+                    {/* Wand / control cord on the right edge of stack */}
+                    <line
+                      x1={covX + covW - 4}
+                      y1={covY + 6}
+                      x2={covX + covW - 4}
+                      y2={covY + Math.min(covH - 12, covH * 0.68)}
+                      stroke="#E2E5EC"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1={covX + covW - 4}
+                      y1={covY + 6}
+                      x2={covX + covW - 4}
+                      y2={covY + Math.min(covH - 12, covH * 0.68)}
+                      stroke="#8C939E"
+                      strokeWidth="0.6"
+                    />
+                    {/* Top vertical headrail track */}
+                    <rect
+                      x={covX - 1}
+                      y={covY}
+                      width={covW + 2}
+                      height="8"
+                      rx="1"
+                      fill="#E3E6EC"
+                      stroke="#7D8591"
+                      strokeWidth="0.9"
+                    />
+                    <line
+                      x1={covX + 2}
+                      y1={covY + 5}
+                      x2={covX + covW - 2}
+                      y2={covY + 5}
+                      stroke="#9DA4AF"
+                      strokeWidth="0.8"
+                    />
+                  </g>
+                );
               })()}
             </g>
           ) : product.category === 'wooden' || product.category === 'venetian' ? (
             <g>
               {(() => {
+                const isWood = product.category === 'wooden';
                 const blindH = Math.max(22, covH * (1 - openFrac * 0.75));
-                const slatStep = product.category === 'wooden' ? 9 : 6;
-                const slatCount = Math.floor(blindH / slatStep);
+                const slatStep = isWood
+                  ? slatWidthMm === 27
+                    ? 6.5
+                    : slatWidthMm === 35
+                    ? 7.8
+                    : 9.2
+                  : slatWidthMm === 50
+                  ? 8.5
+                  : 5.8;
+                const startY = covY + 10;
+                const innerH = Math.max(8, blindH - 4);
+                const slatCount = Math.max(2, Math.floor(innerH / slatStep));
+                // Horizontal slat thickness reflects cosine/sine rotation:
+                // 1.12 overlap factor seals tightly at ±90°.
+                const minEdge = isWood ? 2.1 : 1.3;
+                const slatFaceH = Math.max(minEdge, slatStep * 1.12 * closedFactor);
+                const slatFill =
+                  Math.abs(slatTilt) <= 4
+                    ? woodEdge
+                    : tiltDir < 0
+                    ? 'url(#slatGradDown)'
+                    : 'url(#slatGradUp)';
+                const edgeLipFill = tiltDir < 0 ? slatDeep : slatLight;
+                // Cloth string tapes for Wooden (WPS), sleek ladder cords for Venetian
+                const cordPositions =
+                  covW > 180 ? [0.16, 0.5, 0.84] : [0.16, 0.84];
                 return (
                   <g>
-                    {/* Slats */}
-                    {Array.from({ length: slatCount }).map((_, i) => (
+                    {/* Soft ambient shading on glass behind closed slats */}
+                    {lightMode !== 'malam' && closedFactor > 0.2 && (
                       <rect
-                        key={`sl-${i}`}
                         x={covX + 2}
-                        y={covY + 8 + i * slatStep}
+                        y={startY}
                         width={covW - 4}
-                        height={product.category === 'wooden' ? 5.5 : 3.2}
-                        fill={i % 2 === 0 ? baseColor : shadeColor(baseColor, 16)}
+                        height={innerH}
+                        fill="#0F172A"
+                        fillOpacity={closedFactor * 0.14}
                       />
-                    ))}
-                    {/* Ladder cords */}
-                    <line x1={covX + covW * 0.16} y1={covY + 6} x2={covX + covW * 0.16} y2={covY + blindH + 6} stroke="#3B2F28" strokeOpacity="0.45" strokeWidth="1.2" />
-                    <line x1={covX + covW * 0.84} y1={covY + 6} x2={covX + covW * 0.84} y2={covY + blindH + 6} stroke="#3B2F28" strokeOpacity="0.45" strokeWidth="1.2" />
+                    )}
+                    {/* Rotating horizontal slats */}
+                    {Array.from({ length: slatCount }).map((_, i) => {
+                      const cy = startY + i * slatStep + slatStep / 2;
+                      const sy = cy - slatFaceH / 2;
+                      const lipY = tiltDir < 0 ? sy + slatFaceH - 1 : sy;
+                      return (
+                        <g key={`sl-${i}`}>
+                          {/* Subtle slat cast shadow downward when closed/angled */}
+                          {lightMode !== 'malam' && closedFactor > 0.25 && (
+                            <rect
+                              x={covX + 2}
+                              y={sy + (tiltDir < 0 ? 1.4 : -0.8)}
+                              width={covW - 4}
+                              height={slatFaceH}
+                              fill="#0F172A"
+                              fillOpacity={0.08}
+                            />
+                          )}
+                          <rect
+                            x={covX + 2}
+                            y={sy}
+                            width={covW - 4}
+                            height={slatFaceH}
+                            rx={isWood ? 0.4 : 0.2}
+                            fill={slatFill}
+                          />
+                          {/* Crisp front edge lip makes up vs down tilt unmistakable */}
+                          {closedFactor > 0.2 && (
+                            <rect
+                              x={covX + 2}
+                              y={lipY}
+                              width={covW - 4}
+                              height={isWood ? 1.15 : 0.85}
+                              fill={edgeLipFill}
+                              fillOpacity={tiltDir < 0 ? 0.65 : 0.48}
+                            />
+                          )}
+                          {/* Subtle wood grain line on thick wooden slats */}
+                          {isWood && slatFaceH >= 4.2 && (
+                            <line
+                              x1={covX + 4}
+                              y1={cy + (tiltDir < 0 ? -0.4 : 0.4)}
+                              x2={covX + covW - 4}
+                              y2={cy + (tiltDir < 0 ? -0.4 : 0.4)}
+                              stroke={slatDeep}
+                              strokeOpacity={0.16}
+                              strokeWidth="0.6"
+                            />
+                          )}
+                        </g>
+                      );
+                    })}
+                    {/* Ladder cords / Wooden cloth string tapes */}
+                    {cordPositions.map((pos, idx) =>
+                      isWood ? (
+                        <rect
+                          key={`cord-${idx}`}
+                          x={covX + covW * pos - 1.7}
+                          y={covY + 8}
+                          width="3.4"
+                          height={innerH + 4}
+                          fill={tapeColor}
+                          fillOpacity="0.65"
+                        />
+                      ) : (
+                        <line
+                          key={`cord-${idx}`}
+                          x1={covX + covW * pos}
+                          y1={covY + 8}
+                          x2={covX + covW * pos}
+                          y2={covY + 8 + innerH + 4}
+                          stroke="#3B2F28"
+                          strokeOpacity="0.48"
+                          strokeWidth="1.1"
+                        />
+                      )
+                    )}
+                    {/* Tilt wand / draw cord on right side */}
+                    <line
+                      x1={covX + covW - 6}
+                      y1={covY + 9}
+                      x2={covX + covW - 6}
+                      y2={covY + Math.min(covH - 12, innerH + 16)}
+                      stroke={isWood ? shadeColor(baseColor, -18) : '#CBD2DC'}
+                      strokeWidth={isWood ? 1.8 : 1.1}
+                    />
+                    <rect
+                      x={covX + covW - 7.8}
+                      y={covY + Math.min(covH - 14, innerH + 14)}
+                      width="3.6"
+                      height="6"
+                      rx="1.2"
+                      fill={isWood ? shadeColor(baseColor, -32) : '#E2E5EC'}
+                    />
                     {/* Bottom rail */}
-                    <rect x={covX + 1} y={covY + blindH + 6} width={covW - 2} height="5" fill={shadeColor(baseColor, -24)} />
+                    <rect
+                      x={covX + 1}
+                      y={startY + innerH}
+                      width={covW - 2}
+                      height={isWood ? 6 : 4.5}
+                      rx="0.5"
+                      fill={shadeColor(baseColor, -24)}
+                      stroke={slatDeep}
+                      strokeOpacity="0.35"
+                      strokeWidth="0.5"
+                    />
                     {/* Valance top */}
-                    <rect x={covX - 1} y={covY} width={covW + 2} height="10" fill={shadeColor(baseColor, -14)} />
+                    <rect
+                      x={covX - 1.5}
+                      y={covY}
+                      width={covW + 3}
+                      height={isWood ? 11.5 : 9.5}
+                      rx="1"
+                      fill={shadeColor(baseColor, -14)}
+                      stroke={slatDeep}
+                      strokeOpacity="0.35"
+                      strokeWidth="0.6"
+                    />
                   </g>
                 );
               })()}
@@ -508,47 +810,106 @@ export function WindowVisualizer({
           </div>
         </div>
 
-        {/* Wall color + Openness */}
-        <div className="pt-2.5 border-t border-[#E2E5EC] grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-          <div>
-            <span className="block text-[11px] font-medium text-[#525B6B] mb-1.5">
-              Warna Dinding Ruangan
-            </span>
-            <div className="flex items-center gap-2">
-              {WALL_PRESETS.map((wall) => (
-                <button
-                  key={wall.id}
-                  type="button"
-                  title={wall.name}
-                  aria-label={`Dinding ${wall.name}`}
-                  onClick={() => setWallHex(wall.hex)}
-                  className={`w-6 h-6 rounded-full border transition-transform ${
-                    wallHex === wall.hex
-                      ? 'border-[#1E5C53] ring-2 ring-[#1E5C53]/30 scale-110'
-                      : 'border-[#CBD2DC] hover:scale-105'
-                  }`}
-                  style={{ backgroundColor: wall.hex }}
-                />
-              ))}
+        {/* Wall color + Openness (+ Slat tilt for Vertical/Venetian/Wooden) */}
+        <div className="pt-2.5 border-t border-[#E2E5EC] space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <span className="block text-[11px] font-medium text-[#525B6B] mb-1.5">
+                Warna Dinding Ruangan
+              </span>
+              <div className="flex items-center gap-2">
+                {WALL_PRESETS.map((wall) => (
+                  <button
+                    key={wall.id}
+                    type="button"
+                    title={wall.name}
+                    aria-label={`Dinding ${wall.name}`}
+                    onClick={() => setWallHex(wall.hex)}
+                    className={`w-6 h-6 rounded-full border transition-transform ${
+                      wallHex === wall.hex
+                        ? 'border-[#1E5C53] ring-2 ring-[#1E5C53]/30 scale-110'
+                        : 'border-[#CBD2DC] hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: wall.hex }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#525B6B] mb-1">
+                <span>
+                  {isVertical
+                    ? 'Simulasi Geser Daun'
+                    : isHorizontalBlind
+                    ? 'Simulasi Tarik Naik'
+                    : 'Simulasi Bukaan'}
+                </span>
+                <span className="font-mono tabular-nums text-[#141921]">{openness}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={openness}
+                onChange={(e) => setOpenness(Number(e.target.value))}
+                className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                aria-label="Persentase bukaan gorden atau blinds"
+              />
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between text-[11px] font-medium text-[#525B6B] mb-1">
-              <span>Simulasi Bukaan</span>
-              <span className="font-mono tabular-nums text-[#141921]">{openness}%</span>
+          {hasTiltControl && (
+            <div className="pt-2.5 border-t border-[#E2E5EC]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#525B6B] mb-1.5">
+                <span>
+                  {isVertical ? 'Putar Bilah Vertikal' : 'Sudut Daun / Slat'}
+                </span>
+                <span className="font-mono tabular-nums text-[#141921]">
+                  {slatTilt > 0 ? `+${slatTilt}°` : `${slatTilt}°`} · {tiltStatusLabel}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-90}
+                max={90}
+                step={5}
+                value={slatTilt}
+                onChange={(e) => setSlatTilt(Number(e.target.value))}
+                className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                aria-label={isVertical ? 'Sudut putar bilah vertical blinds' : 'Sudut buka tutup daun blinds'}
+              />
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {[
+                  { val: -90, label: isVertical ? 'Tutup Kiri' : 'Tutup Bawah' },
+                  { val: 0, label: 'Terbuka' },
+                  { val: 90, label: isVertical ? 'Tutup Kanan' : 'Tutup Atas' },
+                ].map((preset) => {
+                  const isActive =
+                    preset.val === 0
+                      ? Math.abs(slatTilt) <= 5
+                      : preset.val < 0
+                      ? slatTilt <= -85
+                      : slatTilt >= 85;
+                  return (
+                    <button
+                      key={preset.val}
+                      type="button"
+                      onClick={() => setSlatTilt(preset.val)}
+                      className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#1E5C53] border-[#1E5C53] text-white'
+                          : 'bg-white border-[#D4D8E1] text-[#525B6B] hover:border-[#1E5C53] hover:text-[#141921]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={openness}
-              onChange={(e) => setOpenness(Number(e.target.value))}
-              className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
-              aria-label="Persentase bukaan gorden atau blinds"
-            />
-          </div>
+          )}
         </div>
       </div>
     </div>
