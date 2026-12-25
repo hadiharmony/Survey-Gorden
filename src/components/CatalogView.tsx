@@ -11,6 +11,7 @@ import {
   VerticalSystemId,
   ZebraFamilyId,
   ZebraSystemId,
+  MonsoonMode,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
@@ -20,6 +21,7 @@ import { VerticalMatrixView } from './VerticalMatrixView';
 import { VenetianMatrixView } from './VenetianMatrixView';
 import { WoodenMatrixView } from './WoodenMatrixView';
 import { ZebraMatrixView } from './ZebraMatrixView';
+import { MonsoonMatrixView } from './MonsoonMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -37,6 +39,7 @@ interface CatalogViewProps {
   onPickVenetianMatrix: (variantId: string, colorCombo: VenetianColorCombo) => void;
   onPickWoodenMatrix: (variantId: string) => void;
   onPickZebraMatrix: (family: ZebraFamilyId, rowId: string, systemId: ZebraSystemId) => void;
+  onPickMonsoonMatrix: (mode: MonsoonMode, sampleWidthCm?: number, sampleHeightCm?: number) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -77,9 +80,10 @@ export function CatalogView({
   onPickVenetianMatrix,
   onPickWoodenMatrix,
   onPickZebraMatrix,
+  onPickMonsoonMatrix,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
-    'umum' | 'sharppoint' | 'vertical' | 'venetian' | 'wooden' | 'zebra'
+    'umum' | 'sharppoint' | 'vertical' | 'venetian' | 'wooden' | 'zebra' | 'monsoon'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -155,7 +159,7 @@ export function CatalogView({
               Katalog Kain &amp; Blinds
             </h1>
             <p className="text-sm text-slate-200 mt-1 max-w-xl">
-              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian, Wooden &amp; Zebra/Venus/Ares Blinds beserta katalog kain umum dalam satu tempat.
+              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian, Wooden, Zebra/Venus/Ares &amp; Monsoon Blinds beserta katalog kain umum dalam satu tempat.
             </p>
           </div>
           {catalogMode === 'umum' && (
@@ -230,6 +234,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('monsoon')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'monsoon'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Monsoon Blinds
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -251,6 +266,8 @@ export function CatalogView({
         <WoodenMatrixView settings={settings} onPickVariant={onPickWoodenMatrix} />
       ) : catalogMode === 'zebra' ? (
         <ZebraMatrixView settings={settings} onPickCell={onPickZebraMatrix} />
+      ) : catalogMode === 'monsoon' ? (
+        <MonsoonMatrixView settings={settings} onPickMode={onPickMonsoonMatrix} />
       ) : (
         <>
           {/* Category filter bar */}

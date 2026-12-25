@@ -17,6 +17,7 @@ import {
   AppDataState,
   BusinessSettings,
   CatalogItem,
+  MonsoonMode,
   ProjectOrder,
   RollerSystemId,
   VenetianColorCombo,
@@ -87,6 +88,20 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     zebraFamily: 'zebra',
     zebraRowId: 'zb-78',
     zebraSystemId: 'xl_cover_box',
+    useMonsoonMatrix: false,
+    monsoonMode: 'grid',
+    monsoonTubeId: 'none',
+    monsoonJointId: 'none',
+    monsoonJointQty: 1,
+    monsoonIncludeHandCrankUnit: false,
+    monsoonHandCrankStick: 'none',
+    monsoonIncludeDicksonTrim: false,
+    monsoonWireId: 'none',
+    monsoonAnchorId: 'none',
+    monsoonIncludeSikuL: false,
+    monsoonIncludeBracketIdler: false,
+    monsoonIncludeCarabiner: false,
+    monsoonBottomGuideId: 'none',
     customFabricColor: null,
     notes: '',
   };
@@ -292,6 +307,20 @@ export default function App() {
       zebraFamily: w.zebraFamily || 'zebra',
       zebraRowId: w.zebraRowId || 'zb-78',
       zebraSystemId: w.zebraSystemId || 'xl_cover_box',
+      useMonsoonMatrix: Boolean(w.useMonsoonMatrix),
+      monsoonMode: w.monsoonMode || 'grid',
+      monsoonTubeId: w.monsoonTubeId || 'none',
+      monsoonJointId: w.monsoonJointId || 'none',
+      monsoonJointQty: w.monsoonJointQty || 1,
+      monsoonIncludeHandCrankUnit: Boolean(w.monsoonIncludeHandCrankUnit),
+      monsoonHandCrankStick: w.monsoonHandCrankStick || 'none',
+      monsoonIncludeDicksonTrim: Boolean(w.monsoonIncludeDicksonTrim),
+      monsoonWireId: w.monsoonWireId || 'none',
+      monsoonAnchorId: w.monsoonAnchorId || 'none',
+      monsoonIncludeSikuL: Boolean(w.monsoonIncludeSikuL),
+      monsoonIncludeBracketIdler: Boolean(w.monsoonIncludeBracketIdler),
+      monsoonIncludeCarabiner: Boolean(w.monsoonIncludeCarabiner),
+      monsoonBottomGuideId: w.monsoonBottomGuideId || 'none',
       customFabricColor: w.colorHexSnapshot || null,
       notes: w.notes || '',
     });
@@ -461,6 +490,7 @@ export default function App() {
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
+                useMonsoonMatrix: false,
                 productId: itemId,
                 customFabricColor: null,
               }));
@@ -475,6 +505,7 @@ export default function App() {
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
+                useMonsoonMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: fabricCode || '',
@@ -497,6 +528,7 @@ export default function App() {
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
+                useMonsoonMatrix: false,
                 verticalRowId: rowId,
                 verticalSystemId: systemId,
                 verticalSlatSize: slatSize,
@@ -515,6 +547,7 @@ export default function App() {
                 useVenetianMatrix: true,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
+                useMonsoonMatrix: false,
                 venetianVariantId: variantId,
                 venetianColorCombo: colorCombo,
                 customFabricColor: null,
@@ -531,6 +564,7 @@ export default function App() {
                 useVenetianMatrix: false,
                 useWoodenMatrix: true,
                 useZebraMatrix: false,
+                useMonsoonMatrix: false,
                 woodenVariantId: variantId,
                 woodenUpgradeBox35: false,
                 customFabricColor: null,
@@ -551,6 +585,7 @@ export default function App() {
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: true,
+                useMonsoonMatrix: false,
                 zebraFamily: family,
                 zebraRowId: rowId,
                 zebraSystemId: systemId,
@@ -559,6 +594,31 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('Kombinasi SharpPoint Zebra/Venus/Ares dimuat ke kalkulator.');
+            }}
+            onPickMonsoonMatrix={(
+              mode: MonsoonMode,
+              sampleWidthCm?: number,
+              sampleHeightCm?: number
+            ) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: true,
+                monsoonMode: mode,
+                monsoonWireId: mode === 'grid' ? 'none' : 'ss_2.0',
+                monsoonAnchorId: mode === 'grid' ? 'none' : 'span_6',
+                monsoonIncludeSikuL: mode !== 'grid',
+                widthCm: sampleWidthCm ?? prev.widthCm,
+                heightCm: sampleHeightCm ?? prev.heightCm,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('SharpPoint Monsoon Blinds dimuat ke kalkulator.');
             }}
           />
         )}

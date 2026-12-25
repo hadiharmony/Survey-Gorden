@@ -241,6 +241,58 @@ export interface ZebraMatrixRow {
   prices: Partial<Record<ZebraSystemId, number>>;
 }
 
+/* ---------- SharpPoint Monsoon Blinds (Outdoor Clear PVC) ---------- */
+export type MonsoonMode = 'grid' | 'roller_xl' | 'roller_oversize';
+export type MonsoonBackingColId = 'br3' | 'br4' | 'br5' | 'br6' | 'br7';
+export type MonsoonTubeId = 'none' | 'tube_50' | 'tube_62' | 'tube_65' | 'tube_78' | 'tube_90';
+export type MonsoonJointId = 'none' | 'joint_50' | 'joint_65' | 'joint_90';
+export type MonsoonHandCrankStickId = 'none' | '1.5m' | '2.0m' | '2.5m' | '3.0m';
+export type MonsoonWireId =
+  | 'none'
+  | 'ss_1.5'
+  | 'ss_2.0'
+  | 'ss_2.5'
+  | 'ss_3.0'
+  | 'ss_4.0'
+  | 'ss_6.0'
+  | 'ss_8.0'
+  | 'nylon_1.5'
+  | 'nylon_2.5'
+  | 'nylon_3.0'
+  | 'nylon_4.0';
+export type MonsoonAnchorId =
+  | 'none'
+  | 'span_6'
+  | 'span_8'
+  | 'span_12'
+  | 'strength_adjust'
+  | 'wire_lock_mount_set'
+  | 'wire_lock_mount_only';
+export type MonsoonBottomGuideId =
+  | 'none'
+  | 'end_cup_nylon'
+  | 'end_cup_ss'
+  | 'ss_pipe_guide';
+
+export interface MonsoonGridColumn {
+  id: MonsoonBackingColId;
+  label: string;
+  heightLabel: string;
+  minCm: number;
+  maxCm: number;
+  sampleCm: number;
+}
+
+export interface MonsoonGridRow {
+  id: string;
+  widthLabel: string;
+  hardwareSpec: string;
+  minCm: number;
+  maxCm: number;
+  sampleCm: number;
+  prices: Record<MonsoonBackingColId, number>;
+}
+
 /* ---------- Calculation & Orders ---------- */
 export interface CalculationResult {
   actualAreaM2: number;
@@ -328,6 +380,21 @@ export interface WindowItem {
   zebraFamily?: ZebraFamilyId;
   zebraRowId?: string;
   zebraSystemId?: ZebraSystemId;
+  // Monsoon Blinds metadata
+  useMonsoonMatrix?: boolean;
+  monsoonMode?: MonsoonMode;
+  monsoonTubeId?: MonsoonTubeId;
+  monsoonJointId?: MonsoonJointId;
+  monsoonJointQty?: number;
+  monsoonIncludeHandCrankUnit?: boolean;
+  monsoonHandCrankStick?: MonsoonHandCrankStickId;
+  monsoonIncludeDicksonTrim?: boolean;
+  monsoonWireId?: MonsoonWireId;
+  monsoonAnchorId?: MonsoonAnchorId;
+  monsoonIncludeSikuL?: boolean;
+  monsoonIncludeBracketIdler?: boolean;
+  monsoonIncludeCarabiner?: boolean;
+  monsoonBottomGuideId?: MonsoonBottomGuideId;
   notes: string;
   calc: CalculationResult;
 }

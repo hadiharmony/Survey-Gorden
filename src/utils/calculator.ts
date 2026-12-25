@@ -19,6 +19,13 @@ import {
   WoodenVariant,
   ZebraMatrixRow,
   ZebraSystemId,
+  MonsoonAnchorId,
+  MonsoonBottomGuideId,
+  MonsoonHandCrankStickId,
+  MonsoonJointId,
+  MonsoonMode,
+  MonsoonTubeId,
+  MonsoonWireId,
 } from '../types/gorden';
 import {
   SHARPPOINT_SYSTEMS,
@@ -29,6 +36,16 @@ import { VERTICAL_ADDONS, getVerticalSystem } from '../data/verticalMatrix';
 import { VENETIAN_ADDONS, getVenetianGroup } from '../data/venetianMatrix';
 import { WOODEN_ADDONS } from '../data/woodenMatrix';
 import { ZEBRA_ADDONS, getZebraFamily, getZebraSystem } from '../data/zebraMatrix';
+import {
+  MONSOON_ADDONS,
+  MONSOON_ANCHORS,
+  MONSOON_HAND_CRANK_STICKS,
+  MONSOON_JOINTS,
+  MONSOON_TUBES,
+  MONSOON_WIRES,
+  getMonsoonWireLineCount,
+  matchMonsoonGridCell,
+} from '../data/monsoonMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -859,6 +876,238 @@ export function calculateSharpPointZebra(input: {
     railCost: 0,
     sewingSell: 0,
     sewingCost: 0,
+    installSell,
+    installCost,
+    breakdownText,
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
+export function calculateSharpPointMonsoon(input: {
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  mode: MonsoonMode;
+  tubeId: MonsoonTubeId;
+  jointId: MonsoonJointId;
+  jointQty: number;
+  includeHandCrankUnit: boolean;
+  handCrankStick: MonsoonHandCrankStickId;
+  includeDicksonTrim: boolean;
+  wireId?: MonsoonWireId;
+  anchorId?: MonsoonAnchorId;
+  includeSikuL?: boolean;
+  includeBracketIdler?: boolean;
+  includeCarabiner?: boolean;
+  bottomGuideId?: MonsoonBottomGuideId;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const wCm = Math.max(10, Number(input.widthCm) || 150);
+  const hCm = Math.max(10, Number(input.heightCm) || 200);
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const wM = wCm / 100;
+  const hM = hCm / 100;
+  const actualAreaM2 = wM * hM * qty;
+  const warnings: string[] = [];
+
+  let billingQty = 0;
+  let rawMaterialTotal = 0;
+  let breakdownText = '';
+
+  if (input.mode === 'grid') {
+    const matched = matchMonsoonGridCell(wCm, hCm);
+    const setPrice = matched.row.prices[matched.col.id];
+    rawMaterialTotal = setPrice * qty;
+    billingQty = qty;
+    breakdownText = `Monsoon ${matched.row.widthLabel} × ${matched.col.label} (${matched.row.hardwareSpec}) · ${qty} set`;
+    if (matched.outOfWidth) {
+      warnings.push('Lebar melebihi tabel standar 550 cm — gunakan harga tier 4,51–5,50 m sebagai acuan awal.');
+    }
+    if (matched.outOfHeight) {
+      warnings.push('Tinggi melebihi tabel standar 520 cm — gunakan harga tier 7 BR sebagai acuan awal.');
+    }
+  } else if (input.mode === 'roller_xl') {
+    const effW = Math.max(1, wM);
+    const effH = Math.max(1, hM);
+    billingQty = Math.round(effW * effH * qty * 100) / 100;
+    rawMaterialTotal = Math.round(billingQty * MONSOON_ADDONS.rollerXlPerM2);
+    breakdownText = `Monsoon Roller XL + Spring (0,6mm PVC) · ${formatNumber(billingQty, 2)} m²`;
+    if (wCm > MONSOON_ADDONS.rollerXlMaxWidthCm) {
+      warnings.push(
+        `Lebar ${wCm} cm melebihi batas Roller XL (${MONSOON_ADDONS.rollerXlMaxWidthCm} cm). Pertimbangkan Roller Type + Spring Oversize.`
+      );
+    }
+    if (hCm > MONSOON_ADDONS.rollerXlMaxHeightCm) {
+      warnings.push(
+        `Tinggi ${hCm} cm melebihi batas Roller XL (${MONSOON_ADDONS.rollerXlMaxHeightCm} cm).`
+      );
+    }
+  } else {
+    // roller_oversize: min width 157 cm (Footnote 2), max 200 x 300 cm sambung press
+    const effWCm = Math.max(MONSOON_ADDONS.rollerOversizeMinWidthCm, wCm);
+    const effW = effWCm / 100;
+    const effH = Math.max(1, hM);
+    billingQty = Math.round(effW * effH * qty * 100) / 100;
+    rawMaterialTotal = Math.round(billingQty * MONSOON_ADDONS.rollerOversizePerM2);
+    breakdownText = `Monsoon Roller + Spring Oversize 50mm · ${formatNumber(billingQty, 2)} m²`;
+    if (wCm < MONSOON_ADDONS.rollerOversizeMinWidthCm) {
+      warnings.push(
+        `Lebar di bawah 157 cm otomatis dihitung minimum ${MONSOON_ADDONS.rollerOversizeMinWidthCm} cm untuk Chain Oversize.`
+      );
+    }
+    if (wCm > MONSOON_ADDONS.rollerOversizeMaxWidthCm) {
+      warnings.push(
+        `Lebar ${wCm} cm melebihi batas Roller Oversize (${MONSOON_ADDONS.rollerOversizeMaxWidthCm} cm). Pertimbangkan tipe Grid / Backing Bar.`
+      );
+    }
+    if (hCm > MONSOON_ADDONS.rollerOversizeMaxHeightCm) {
+      warnings.push(
+        `Tinggi ${hCm} cm melebihi batas Roller Oversize (${MONSOON_ADDONS.rollerOversizeMaxHeightCm} cm).`
+      );
+    }
+  }
+
+  const materialSell = applyDiscount(rawMaterialTotal, input.settings.rollerClientDiscountPct);
+  const materialCost = applyDiscount(rawMaterialTotal, input.settings.rollerDealerDiscountPct);
+
+  let rawDiscountableAddons = 0;
+  let nettoAddons = 0;
+  const addonTags: string[] = [];
+
+  if (input.tubeId !== 'none') {
+    const tube = MONSOON_TUBES.find((t) => t.id === input.tubeId);
+    if (tube && tube.pricePerMeter > 0) {
+      rawDiscountableAddons += Math.round(tube.pricePerMeter * Math.max(1, wM) * qty);
+      addonTags.push(tube.label);
+    }
+  }
+
+  if (input.jointId !== 'none' && input.jointQty > 0) {
+    const joint = MONSOON_JOINTS.find((j) => j.id === input.jointId);
+    if (joint && joint.pricePerPcs > 0) {
+      rawDiscountableAddons += joint.pricePerPcs * input.jointQty * qty;
+      addonTags.push(`${joint.label} (${input.jointQty * qty} pcs)`);
+    }
+  }
+
+  if (input.includeHandCrankUnit) {
+    rawDiscountableAddons += MONSOON_ADDONS.handCrankControlUnit * qty;
+    addonTags.push('Hand Crank Unit');
+  }
+
+  if (input.handCrankStick !== 'none') {
+    const stick = MONSOON_HAND_CRANK_STICKS.find((s) => s.id === input.handCrankStick);
+    if (stick && stick.pricePerPcs > 0) {
+      rawDiscountableAddons += stick.pricePerPcs * qty;
+      addonTags.push(stick.label);
+    }
+  }
+
+  if (input.includeDicksonTrim) {
+    // Footnote 3: Harga dickson + ongkos kerja /m² dari PVC Clear = Rp 59.000/m² (netto)
+    nettoAddons += Math.round(actualAreaM2 * MONSOON_ADDONS.dicksonTrimPerM2Netto);
+    addonTags.push('Lis Dickson (netto)');
+  }
+
+  // Page 3: Outdoor Wire Sling & Hardware Components
+  const lineCount = getMonsoonWireLineCount(wCm, input.mode);
+  const totalWireMeters = Math.round(lineCount * hM * qty * 100) / 100;
+
+  if (input.wireId && input.wireId !== 'none') {
+    const wire = MONSOON_WIRES.find((w) => w.id === input.wireId);
+    if (wire && wire.pricePerMeter > 0) {
+      rawDiscountableAddons += Math.round(wire.pricePerMeter * totalWireMeters);
+      addonTags.push(`${wire.label} (${formatNumber(totalWireMeters, 1)} m¹)`);
+    }
+  }
+
+  if (input.anchorId && input.anchorId !== 'none') {
+    const anchor = MONSOON_ANCHORS.find((a) => a.id === input.anchorId);
+    if (anchor && anchor.pricePerLine > 0) {
+      const anchorQty = lineCount * qty;
+      rawDiscountableAddons += anchor.pricePerLine * anchorQty;
+      addonTags.push(`${anchor.shortLabel} (${anchorQty} pcs)`);
+    }
+  }
+
+  if (input.includeSikuL) {
+    const sikuQty = lineCount * 2 * qty; // atas + bawah per jalur wire
+    rawDiscountableAddons += MONSOON_ADDONS.sikuLStainlessPerPcs * sikuQty;
+    addonTags.push(`Siku L SS (${sikuQty} pcs)`);
+  }
+
+  if (input.includeBracketIdler) {
+    // Bracket (243k) + Bracket Idler (150k) + Idler Tube 65mm (175k) per set
+    rawDiscountableAddons +=
+      (MONSOON_ADDONS.mountBracketPerPcs +
+        MONSOON_ADDONS.bracketIdlerPerPcs +
+        MONSOON_ADDONS.idlerTube65PerPcs) *
+      qty;
+    addonTags.push('Bracket & Idler Set');
+  }
+
+  if (input.includeCarabiner) {
+    const pairQty = lineCount * qty;
+    rawDiscountableAddons +=
+      (MONSOON_ADDONS.carabinerHookPerPcs + MONSOON_ADDONS.ringDPerPcs) * pairQty;
+    addonTags.push(`Carabiner + Ring D (${pairQty} psg)`);
+  }
+
+  if (input.bottomGuideId === 'end_cup_nylon') {
+    rawDiscountableAddons += MONSOON_ADDONS.endCupNylonPerPcs * 2 * qty;
+    addonTags.push(`End Cup Nylon (${2 * qty} pcs)`);
+  } else if (input.bottomGuideId === 'end_cup_ss') {
+    rawDiscountableAddons += MONSOON_ADDONS.endCupSsPerPcs * 2 * qty;
+    addonTags.push(`End Cup SS (${2 * qty} pcs)`);
+  } else if (input.bottomGuideId === 'ss_pipe_guide') {
+    const pipeCost = Math.round(MONSOON_ADDONS.pipe125PerMeter * wM * qty);
+    const endCupCost = MONSOON_ADDONS.endCup125SsPerPcs * 2 * qty;
+    const guideCost = Math.round(MONSOON_ADDONS.sideGuidePipe05PerMeter * hM * 2 * qty);
+    rawDiscountableAddons += pipeCost + endCupCost + guideCost;
+    addonTags.push('Bottom Pipe 1.25" + Side Guide 0.5"');
+  }
+
+  const addonsSell =
+    applyDiscount(rawDiscountableAddons, input.settings.rollerClientDiscountPct) + nettoAddons;
+  const addonsCost =
+    applyDiscount(rawDiscountableAddons, input.settings.rollerDealerDiscountPct) +
+    Math.round(nettoAddons * 0.78);
+
+  let installSell = 0;
+  let installCost = 0;
+  if (input.includeInstall) {
+    if (input.installMode === 'per_m2') {
+      // Footnote 4: Biaya pemasangan Monsoon Rp 200.000/set
+      installSell = MONSOON_ADDONS.installPerSetNetto * qty;
+      installCost = Math.round(installSell * 0.75);
+    } else {
+      installSell = input.settings.installFeePerUnit * qty;
+      installCost = input.settings.installCostPerUnit * qty;
+    }
+  }
+
+  return finalizeResult({
+    actualAreaM2,
+    billingQty,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: 0,
+    railMetersSheer: 0,
+    ringsOrHooks: 0,
+    bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: 0,
+    railCost: 0,
+    sewingSell: 0,
+    sewingCost: 0,
+    addonsSell,
+    addonsCost,
+    addonsLabel: addonTags.join(', '),
     installSell,
     installCost,
     breakdownText,

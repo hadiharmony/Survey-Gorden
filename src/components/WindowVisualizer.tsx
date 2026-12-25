@@ -23,6 +23,10 @@ interface WindowVisualizerProps {
   includeBoxCover: boolean;
   slatWidthMm?: number;
   zebraFamily?: ZebraFamilyId;
+  isMonsoon?: boolean;
+  monsoonModel?: 'roman' | 'roller';
+  onChangeMonsoonModel?: (model: 'roman' | 'roller') => void;
+  monsoonBackingCount?: number;
   venetianColorCombo?: VenetianColorCombo;
   onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
@@ -30,6 +34,8 @@ interface WindowVisualizerProps {
 }
 
 type DayLight = 'siang' | 'sore' | 'malam';
+type OutdoorWeather = 'cerah' | 'hujan';
+type MonsoonVisualModel = 'roman' | 'roller';
 type VenetianComboPattern = 'blok' | 'selang';
 
 const DEFAULT_VENETIAN_EXTRAS: [string, string, string, string] = [
@@ -62,6 +68,10 @@ export function WindowVisualizer({
   includeBoxCover,
   slatWidthMm,
   zebraFamily,
+  isMonsoon,
+  monsoonModel,
+  onChangeMonsoonModel,
+  monsoonBackingCount,
   venetianColorCombo,
   onChangeVenetianColorCombo,
   fabricColorOverride,
@@ -70,6 +80,8 @@ export function WindowVisualizer({
   const [wallHex, setWallHex] = useState(WALL_PRESETS[0].hex);
   const [localFabricHex, setLocalFabricHex] = useState<string | null>(null);
   const [lightMode, setLightMode] = useState<DayLight>('siang');
+  const [weatherMode, setWeatherMode] = useState<OutdoorWeather>('hujan');
+  const [localMonsoonModel, setLocalMonsoonModel] = useState<MonsoonVisualModel>('roman');
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
   // -90° = tutup kiri/bawah, 0° = bilah lurus terbuka penuh, +90° = tutup kanan/atas
   const [slatTilt, setSlatTilt] = useState(-70);
@@ -81,6 +93,13 @@ export function WindowVisualizer({
   const [extraSlatColors, setExtraSlatColors] =
     useState<[string, string, string, string]>(DEFAULT_VENETIAN_EXTRAS);
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
+
+  const activeMonsoonModel: MonsoonVisualModel =
+    monsoonModel !== undefined ? monsoonModel : localMonsoonModel;
+  const setMonsoonModel = (model: MonsoonVisualModel) => {
+    if (onChangeMonsoonModel) onChangeMonsoonModel(model);
+    else setLocalMonsoonModel(model);
+  };
 
   const activeFabricOverride =
     onChangeFabricColor !== undefined ? fabricColorOverride ?? null : localFabricHex;
@@ -244,9 +263,17 @@ export function WindowVisualizer({
     <div className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden">
       <div className="px-4 py-3 border-b border-[#E2E5EC] flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-[#141921]">Simulasi Visual Jendela</h3>
+          <h3 className="text-sm font-semibold text-[#141921]">
+            {isMonsoon ? 'Simulasi Outdoor Teras' : 'Simulasi Visual Jendela'}
+          </h3>
           <p className="text-xs text-[#525B6B] tabular-nums">
-            Proporsi {safeW} × {safeH} cm · {mountType === 'inside' ? 'Dalam Kusen' : 'Luar Kusen'}
+            {isMonsoon
+              ? `Proporsi ${safeW} × ${safeH} cm · Model ${
+                  activeMonsoonModel === 'roman' ? 'Roman' : 'Roller'
+                } · Kawat Sling`
+              : `Proporsi ${safeW} × ${safeH} cm · ${
+                  mountType === 'inside' ? 'Dalam Kusen' : 'Luar Kusen'
+                }`}
           </p>
         </div>
 
@@ -269,6 +296,641 @@ export function WindowVisualizer({
       </div>
 
       <div className="relative" style={{ backgroundColor: wallHex }}>
+        {isMonsoon ? (
+          /* Dedicated Outdoor Terrace / Patio Monsoon Blinds SVG Scene */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={`Simulasi outdoor Monsoon Blinds Model ${
+              activeMonsoonModel === 'roman' ? 'Roman' : 'Roller'
+            } pada teras ${safeW} kali ${safeH} cm`}
+          >
+            {(() => {
+              const isRain = weatherMode === 'hujan';
+              const outdoorSky =
+                lightMode === 'malam'
+                  ? ['#16202E', '#2A394C']
+                  : lightMode === 'sore'
+                  ? isRain
+                    ? ['#5F6C7B', '#B7A295']
+                    : ['#E0AC7E', '#F4D8B6']
+                  : isRain
+                  ? ['#7F94A8', '#BDCCD9']
+                  : ['#9FC9E5', '#DCEEF8'];
+
+              const deckTopY = 232;
+              const openMaxW = 280;
+              const openMaxH = 180;
+              const oRatio = safeW / safeH;
+              let openW = openMaxW;
+              let openH = openW / oRatio;
+              if (openH > openMaxH) {
+                openH = openMaxH;
+                openW = openH * oRatio;
+              }
+              openW = Math.max(116, openW);
+              openH = Math.max(112, openH);
+
+              const openX = (canvasW - openW) / 2;
+              const openY = deckTopY - openH;
+              const beamTopY = Math.max(24, openY - 22);
+              const beamH = openY - beamTopY;
+              const colW = 34;
+
+              // Brochure hardware count matching width
+              const lwPositions =
+                activeMonsoonModel === 'roman'
+                  ? safeW > 350
+                    ? [0.06, 0.5, 0.94]
+                    : [0.06, 0.94]
+                  : [0.045, 0.955];
+              const pulleyPositions =
+                safeW > 350
+                  ? [0.09, 0.36, 0.64, 0.91]
+                  : safeW > 150
+                  ? [0.09, 0.5, 0.91]
+                  : [0.11, 0.89];
+
+              const trimW = Math.max(5, Math.min(8, openW * 0.036));
+              const blindTopY = openY + (activeMonsoonModel === 'roller' ? 14 : 9);
+              const maxDrop = Math.max(30, openH - (activeMonsoonModel === 'roller' ? 18 : 13));
+              // At 100% open leave a compact stack (~9% Roman folds, ~2% Roller)
+              const currentDrop =
+                activeMonsoonModel === 'roman'
+                  ? Math.max(18, maxDrop * (1 - openFrac * 0.88))
+                  : Math.max(6, maxDrop * (1 - openFrac * 0.96));
+              const bottomBarY = blindTopY + currentDrop;
+
+              const barCount = Math.max(2, Math.min(7, monsoonBackingCount || 4));
+              const nominalSegH = maxDrop / (barCount + 1);
+              // Roman bar positions: bars stack tightly under the head beam as blind rises
+              const romanBars = Array.from({ length: barCount }).map((_, idx) => {
+                const fullY = blindTopY + nominalSegH * (idx + 1);
+                const compressedStackY = blindTopY + 3.2 * (idx + 1);
+                const y = Math.min(bottomBarY - 3, Math.max(compressedStackY, fullY - (maxDrop - currentDrop) * 0.92));
+                return { idx, y };
+              });
+
+              const rainDrops = [
+                [0.06, 0.08], [0.14, 0.25], [0.22, 0.12], [0.31, 0.38], [0.39, 0.06],
+                [0.47, 0.28], [0.55, 0.15], [0.64, 0.41], [0.73, 0.1], [0.82, 0.32],
+                [0.91, 0.18], [0.1, 0.56], [0.19, 0.72], [0.28, 0.62], [0.36, 0.82],
+                [0.44, 0.54], [0.52, 0.76], [0.61, 0.6], [0.69, 0.84], [0.78, 0.52],
+                [0.86, 0.7], [0.95, 0.64], [0.04, 0.88], [0.26, 0.46], [0.58, 0.36],
+                [0.88, 0.88], [0.16, 0.42], [0.49, 0.9], [0.76, 0.24], [0.66, 0.72],
+              ];
+              const pvcDroplets = [
+                [0.18, 0.22], [0.24, 0.48], [0.35, 0.31], [0.46, 0.62], [0.53, 0.2],
+                [0.62, 0.54], [0.71, 0.38], [0.79, 0.68], [0.31, 0.77], [0.66, 0.82],
+                [0.42, 0.16], [0.84, 0.44], [0.14, 0.66], [0.58, 0.41],
+              ];
+              const wallDark = shadeColor(wallHex, -22);
+              const wallEdge = shadeColor(wallHex, -36);
+              const trimDark = shadeColor(baseColor, -34);
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="msSkyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={outdoorSky[0]} />
+                      <stop offset="100%" stopColor={outdoorSky[1]} />
+                    </linearGradient>
+                    <linearGradient id="msLawnGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={lightMode === 'malam' ? '#243B2B' : isRain ? '#4E6B4B' : '#6A935A'} />
+                      <stop offset="100%" stopColor={lightMode === 'malam' ? '#1A2D20' : isRain ? '#3E573B' : '#537846'} />
+                    </linearGradient>
+                    <linearGradient id="msDeckGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#DBD5CC" />
+                      <stop offset="100%" stopColor="#C4BDB2" />
+                    </linearGradient>
+                    <linearGradient id="msTubeGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#E2E8F0" />
+                      <stop offset="35%" stopColor="#F8FAFC" />
+                      <stop offset="70%" stopColor="#94A3B8" />
+                      <stop offset="100%" stopColor="#475569" />
+                    </linearGradient>
+                    <linearGradient id="msPvcSheen" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.4" />
+                      <stop offset="48%" stopColor="#E0F2FE" stopOpacity="0.14" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.28" />
+                    </linearGradient>
+                    <clipPath id="msOpeningClip">
+                      <rect x={openX} y={openY} width={openW} height={openH} />
+                    </clipPath>
+                    <clipPath id="msPvcClip">
+                      <rect x={openX + 1} y={blindTopY} width={Math.max(1, openW - 2)} height={Math.max(1, currentDrop)} />
+                    </clipPath>
+                  </defs>
+
+                  {/* Outdoor sky & garden behind terrace */}
+                  <rect x="0" y="0" width={canvasW} height={deckTopY} fill="url(#msSkyGrad)" />
+                  {/* Distant treeline / garden hedge outside */}
+                  <path
+                    d={`M 0 ${deckTopY - 22} Q 45 ${deckTopY - 46} 95 ${deckTopY - 26} Q 150 ${deckTopY - 52} 210 ${deckTopY - 30} Q 275 ${deckTopY - 54} 330 ${deckTopY - 28} Q 380 ${deckTopY - 44} ${canvasW} ${deckTopY - 24} L ${canvasW} ${deckTopY} L 0 ${deckTopY} Z`}
+                    fill={lightMode === 'malam' ? '#1E3326' : isRain ? '#5B7662' : '#7AA072'}
+                    opacity="0.72"
+                  />
+                  {/* Outdoor lawn & wet stepping stones beyond terrace edge */}
+                  <rect x="0" y={deckTopY - 20} width={canvasW} height="22" fill="url(#msLawnGrad)" />
+                  <rect x="0" y={deckTopY - 2} width={canvasW} height="4" fill="#9E988E" />
+
+                  {/* Slanted outdoor wind-driven rain behind opening (tampias hujan dari luar) */}
+                  {isRain && (
+                    <g clipPath="url(#msOpeningClip)" stroke="#E2EFF7" strokeLinecap="round">
+                      {rainDrops.map(([rx, ry], idx) => {
+                        const x1 = openX + openW * rx;
+                        const y1 = openY + openH * ry;
+                        return (
+                          <line
+                            key={`ms-rain-${idx}`}
+                            x1={x1}
+                            y1={y1}
+                            x2={x1 - 7}
+                            y2={y1 + 16}
+                            strokeWidth={idx % 3 === 0 ? '1.3' : '0.9'}
+                            strokeOpacity={idx % 2 === 0 ? '0.62' : '0.42'}
+                          />
+                        );
+                      })}
+                      {/* Slight wind-gust mist arcs outside */}
+                      <path
+                        d={`M ${openX + openW * 0.25} ${openY + openH * 0.34} q -18 4 -34 1`}
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeOpacity="0.28"
+                        strokeWidth="1.2"
+                      />
+                      <path
+                        d={`M ${openX + openW * 0.82} ${openY + openH * 0.62} q -22 5 -40 1`}
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeOpacity="0.24"
+                        strokeWidth="1.1"
+                      />
+                    </g>
+                  )}
+
+                  {/* Terrace floor deck (foreground inside area, protected from rain) */}
+                  <rect x="0" y={deckTopY} width={canvasW} height={canvasH - deckTopY} fill="url(#msDeckGrad)" />
+                  {/* Subtle outdoor tile perspective joints */}
+                  <line x1="0" y1={deckTopY + 18} x2={canvasW} y2={deckTopY + 18} stroke="#B0A89B" strokeWidth="0.8" />
+                  <line x1="0" y1={deckTopY + 38} x2={canvasW} y2={deckTopY + 38} stroke="#B0A89B" strokeWidth="0.8" />
+                  {[60, 140, 210, 280, 360].map((tx, idx) => (
+                    <line
+                      key={`tile-${idx}`}
+                      x1={tx}
+                      y1={deckTopY}
+                      x2={tx + (tx - 210) * 0.24}
+                      y2={canvasH}
+                      stroke="#B0A89B"
+                      strokeWidth="0.7"
+                      strokeOpacity="0.75"
+                    />
+                  ))}
+
+                  {/* Wet splash zone on floor only when raining AND blind raised significantly */}
+                  {isRain && openness > 35 && (
+                    <rect
+                      x={openX + 4}
+                      y={deckTopY + 1}
+                      width={openW - 8}
+                      height={Math.min(18, (openness - 35) * 0.26)}
+                      fill="#607D94"
+                      fillOpacity="0.22"
+                    />
+                  )}
+
+                  {/* Rain splash ripples on outer concrete kerb */}
+                  {isRain && (
+                    <g fill="none" stroke="#E2F1FA" strokeOpacity="0.65" strokeWidth="0.9">
+                      <ellipse cx={openX + openW * 0.2} cy={deckTopY - 1} rx="6" ry="1.4" />
+                      <ellipse cx={openX + openW * 0.56} cy={deckTopY - 1} rx="7" ry="1.5" />
+                      <ellipse cx={openX + openW * 0.84} cy={deckTopY - 1} rx="5" ry="1.3" />
+                    </g>
+                  )}
+
+                  {/* Exterior structural walls / columns flanking terrace opening */}
+                  <rect x="0" y="0" width={openX} height={deckTopY} fill={wallHex} />
+                  <rect x={openX - colW} y={openY} width={colW} height={deckTopY - openY} fill={wallDark} />
+                  <line x1={openX} y1={openY} x2={openX} y2={deckTopY} stroke={wallEdge} strokeWidth="1.5" />
+
+                  <rect x={openX + openW} y="0" width={canvasW - (openX + openW)} height={deckTopY} fill={wallHex} />
+                  <rect x={openX + openW} y={openY} width={colW} height={deckTopY - openY} fill={wallDark} />
+                  <line x1={openX + openW} y1={openY} x2={openX + openW} y2={deckTopY} stroke={wallEdge} strokeWidth="1.5" />
+
+                  {/* Overhead terrace roof beam / canopy soffit */}
+                  <rect x="0" y="0" width={canvasW} height={beamTopY} fill={shadeColor(wallHex, -12)} />
+                  <rect x={openX - colW} y={beamTopY} width={openW + colW * 2} height={beamH} fill="#47515E" />
+                  <rect x={openX - colW - 6} y={beamTopY - 5} width={openW + colW * 2 + 12} height="7" rx="1" fill="#333C47" />
+                  {/* Subtle underside soffit shadow */}
+                  <rect x={openX} y={openY} width={openW} height="6" fill="#0F172A" fillOpacity="0.22" />
+
+                  {/* FIXED TAUT STAINLESS WIRE SLING (Kawat Sling / LW) — always anchored beam to floor */}
+                  <g>
+                    {lwPositions.map((pos, idx) => {
+                      const wx = openX + openW * pos;
+                      return (
+                        <g key={`sling-${idx}`}>
+                          {/* Top anchor bracket (Siku L / Bracket Wire) */}
+                          <rect x={wx - 4} y={openY - 1} width="8" height="4" rx="0.8" fill="#64748B" />
+                          <circle cx={wx} cy={openY + 4} r="2" fill="#E2E8F0" stroke="#475569" strokeWidth="0.7" />
+                          {/* Tensioned stainless steel cable all the way to terrace floor */}
+                          <line
+                            x1={wx}
+                            y1={openY + 4}
+                            x2={wx}
+                            y2={deckTopY + 1}
+                            stroke="#475569"
+                            strokeWidth="2.2"
+                            strokeOpacity="0.45"
+                          />
+                          <line
+                            x1={wx}
+                            y1={openY + 4}
+                            x2={wx}
+                            y2={deckTopY + 1}
+                            stroke="#E2E8F0"
+                            strokeWidth="1.2"
+                          />
+                          {/* Bottom floor anchor eye-bolt / turnbuckle */}
+                          <rect x={wx - 2.4} y={deckTopY - 8} width="4.8" height="6" rx="1" fill="#CBD5E1" stroke="#475569" strokeWidth="0.7" />
+                          <rect x={wx - 4.5} y={deckTopY - 2} width="9" height="3.2" rx="0.8" fill="#64748B" />
+                          <circle cx={wx} cy={deckTopY - 10} r="1.7" fill="#E2E8F0" stroke="#475569" strokeWidth="0.6" />
+                        </g>
+                      );
+                    })}
+                  </g>
+
+                  {/* === MONSOON BLIND BODY: Roman Model vs Roller Model === */}
+                  {activeMonsoonModel === 'roman' ? (
+                    <g>
+                      {/* Top Siku L beam strip */}
+                      <rect
+                        x={openX - 2}
+                        y={openY}
+                        width={openW + 4}
+                        height="8"
+                        rx="1"
+                        fill="#475569"
+                        stroke="#1E293B"
+                        strokeWidth="0.6"
+                      />
+                      {/* Stainless Pully lift cords running behind/along sheet to bottom bar */}
+                      {pulleyPositions.map((pos, idx) => {
+                        const px = openX + openW * pos;
+                        return (
+                          <g key={`pulley-cord-${idx}`}>
+                            <line
+                              x1={px}
+                              y1={openY + 7}
+                              x2={px}
+                              y2={bottomBarY + 2}
+                              stroke="#E2E8F0"
+                              strokeWidth="0.9"
+                              strokeDasharray="3 1.5"
+                              strokeOpacity="0.85"
+                            />
+                            {/* Overhead pulley housing (P) */}
+                            <rect x={px - 3.5} y={openY + 2} width="7" height="6" rx="1" fill="#CBD5E1" stroke="#475569" strokeWidth="0.6" />
+                            <circle cx={px} cy={openY + 5} r="1.8" fill="#475569" />
+                          </g>
+                        );
+                      })}
+
+                      {/* Clear PVC Korea transparent sheet */}
+                      <rect
+                        x={openX + 1}
+                        y={blindTopY}
+                        width={openW - 2}
+                        height={currentDrop}
+                        fill="#EEF7FC"
+                        fillOpacity="0.28"
+                      />
+                      <rect
+                        x={openX + 1}
+                        y={blindTopY}
+                        width={openW - 2}
+                        height={currentDrop}
+                        fill="url(#msPvcSheen)"
+                        clipPath="url(#msPvcClip)"
+                      />
+                      {/* Glossy diagonal reflections on Clear PVC */}
+                      <g clipPath="url(#msPvcClip)">
+                        <polygon
+                          points={`${openX + openW * 0.12},${blindTopY} ${openX + openW * 0.28},${blindTopY} ${openX + openW * 0.14},${bottomBarY} ${openX + openW * 0.02},${bottomBarY}`}
+                          fill="#FFFFFF"
+                          opacity="0.34"
+                        />
+                        <polygon
+                          points={`${openX + openW * 0.54},${blindTopY} ${openX + openW * 0.62},${blindTopY} ${openX + openW * 0.5},${bottomBarY} ${openX + openW * 0.43},${bottomBarY}`}
+                          fill="#FFFFFF"
+                          opacity="0.22"
+                        />
+                        {/* Rain beads clinging to outer Clear PVC when raining */}
+                        {isRain &&
+                          pvcDroplets.map(([dx, dy], idx) => {
+                            const cx = openX + openW * dx;
+                            const cy = blindTopY + currentDrop * dy;
+                            return (
+                              <circle
+                                key={`ms-drop-rm-${idx}`}
+                                cx={cx}
+                                cy={cy}
+                                r={idx % 3 === 0 ? 1.7 : 1.15}
+                                fill="#FFFFFF"
+                                fillOpacity="0.72"
+                                stroke="#64748B"
+                                strokeWidth="0.3"
+                                strokeOpacity="0.35"
+                              />
+                            );
+                          })}
+                      </g>
+
+                      {/* Roman horizontal accordion fold billows when lifted */}
+                      {openFrac > 0.08 &&
+                        romanBars.map(({ idx, y }, arrIdx) => {
+                          const prevY = arrIdx === 0 ? blindTopY : romanBars[arrIdx - 1].y;
+                          const segGap = y - prevY;
+                          if (segGap > nominalSegH * 0.85) return null;
+                          const billowDepth = Math.min(7, (1 - segGap / nominalSegH) * 8);
+                          return (
+                            <path
+                              key={`ms-fold-${idx}`}
+                              d={`M ${openX + 2} ${prevY + 1} Q ${openX + openW / 2} ${y + billowDepth} ${openX + openW - 2} ${prevY + 1}`}
+                              fill="none"
+                              stroke="#FFFFFF"
+                              strokeOpacity="0.48"
+                              strokeWidth="1.2"
+                            />
+                          );
+                        })}
+
+                      {/* Left & Right Dickson acrylic anti-UV side trim */}
+                      <rect x={openX + 1} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
+                      <rect x={openX + openW - 1 - trimW} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
+                      <line x1={openX + 1 + trimW} y1={blindTopY} x2={openX + 1 + trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+                      <line x1={openX + openW - 1 - trimW} y1={blindTopY} x2={openX + openW - 1 - trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+
+                      {/* Horizontal Backing Bars (BR) + stainless Ring U/W/D riding on the kawat sling */}
+                      {romanBars.map(({ idx, y }) => (
+                        <g key={`ms-br-${idx}`}>
+                          <rect
+                            x={openX + 1}
+                            y={y - 1.7}
+                            width={openW - 2}
+                            height="3.4"
+                            fill="#CBD5E1"
+                            stroke="#475569"
+                            strokeWidth="0.45"
+                          />
+                          <line
+                            x1={openX + 2}
+                            y1={y - 0.6}
+                            x2={openX + openW - 2}
+                            y2={y - 0.6}
+                            stroke="#FFFFFF"
+                            strokeOpacity="0.75"
+                            strokeWidth="0.7"
+                          />
+                          {/* Stainless Ring U/W/D at every Backing Bar × Line Wire intersection */}
+                          {lwPositions.map((pos, wIdx) => (
+                            <circle
+                              key={`ring-${idx}-${wIdx}`}
+                              cx={openX + openW * pos}
+                              cy={y}
+                              r="2.4"
+                              fill="#F1F5F9"
+                              stroke="#334155"
+                              strokeWidth="0.9"
+                            />
+                          ))}
+                        </g>
+                      ))}
+
+                      {/* Bottom heavy Backing Bar + Dickson hem + wire guide rings */}
+                      <rect
+                        x={openX + 1}
+                        y={bottomBarY - 3}
+                        width={openW - 2}
+                        height="4.5"
+                        fill={baseColor}
+                      />
+                      <rect
+                        x={openX + 0.5}
+                        y={bottomBarY + 1}
+                        width={openW - 1}
+                        height="4.5"
+                        rx="0.8"
+                        fill="#CBD5E1"
+                        stroke="#475569"
+                        strokeWidth="0.6"
+                      />
+                      {lwPositions.map((pos, wIdx) => (
+                        <circle
+                          key={`bring-${wIdx}`}
+                          cx={openX + openW * pos}
+                          cy={bottomBarY + 3.2}
+                          r="2.8"
+                          fill="#F8FAFC"
+                          stroke="#334155"
+                          strokeWidth="1"
+                        />
+                      ))}
+
+                      {/* Subtle vertical hoist pull-cord on right column */}
+                      <line
+                        x1={openX + openW - 3}
+                        y1={openY + 6}
+                        x2={openX + openW - 3}
+                        y2={Math.min(deckTopY - 26, openY + openH * 0.62)}
+                        stroke="#F1F5F9"
+                        strokeWidth="1.4"
+                      />
+                      <circle
+                        cx={openX + openW - 3}
+                        cy={Math.min(deckTopY - 24, openY + openH * 0.62 + 2)}
+                        r="2.5"
+                        fill="#475569"
+                      />
+                    </g>
+                  ) : (
+                    <g>
+                      {/* ROLLER MODEL: continuous 0.6mm Clear PVC rolling onto exposed tube */}
+                      <rect
+                        x={openX + 1}
+                        y={blindTopY}
+                        width={openW - 2}
+                        height={currentDrop}
+                        fill="#EEF7FC"
+                        fillOpacity="0.26"
+                      />
+                      <rect
+                        x={openX + 1}
+                        y={blindTopY}
+                        width={openW - 2}
+                        height={currentDrop}
+                        fill="url(#msPvcSheen)"
+                        clipPath="url(#msPvcClip)"
+                      />
+                      {/* Glossy diagonal reflections & rain droplets */}
+                      <g clipPath="url(#msPvcClip)">
+                        <polygon
+                          points={`${openX + openW * 0.14},${blindTopY} ${openX + openW * 0.3},${blindTopY} ${openX + openW * 0.16},${bottomBarY} ${openX + openW * 0.04},${bottomBarY}`}
+                          fill="#FFFFFF"
+                          opacity="0.34"
+                        />
+                        <polygon
+                          points={`${openX + openW * 0.58},${blindTopY} ${openX + openW * 0.66},${blindTopY} ${openX + openW * 0.54},${bottomBarY} ${openX + openW * 0.47},${bottomBarY}`}
+                          fill="#FFFFFF"
+                          opacity="0.22"
+                        />
+                        {isRain &&
+                          pvcDroplets.map(([dx, dy], idx) => {
+                            const cx = openX + openW * dx;
+                            const cy = blindTopY + currentDrop * dy;
+                            return (
+                              <circle
+                                key={`ms-drop-rl-${idx}`}
+                                cx={cx}
+                                cy={cy}
+                                r={idx % 3 === 0 ? 1.7 : 1.15}
+                                fill="#FFFFFF"
+                                fillOpacity="0.72"
+                                stroke="#64748B"
+                                strokeWidth="0.3"
+                                strokeOpacity="0.35"
+                              />
+                            );
+                          })}
+                      </g>
+
+                      {/* Side Dickson acrylic trims */}
+                      <rect x={openX + 1} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
+                      <rect x={openX + openW - 1 - trimW} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
+                      <line x1={openX + 1 + trimW} y1={blindTopY} x2={openX + 1 + trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+                      <line x1={openX + openW - 1 - trimW} y1={blindTopY} x2={openX + openW - 1 - trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+
+                      {/* Bottom heavy weight bar + side stainless eye-rings clamped to guide wire */}
+                      <rect
+                        x={openX + 0.5}
+                        y={bottomBarY}
+                        width={openW - 1}
+                        height="6"
+                        rx="1.2"
+                        fill="#CBD5E1"
+                        stroke="#475569"
+                        strokeWidth="0.65"
+                      />
+                      <line
+                        x1={openX + 2}
+                        y1={bottomBarY + 2}
+                        x2={openX + openW - 2}
+                        y2={bottomBarY + 2}
+                        stroke="#FFFFFF"
+                        strokeOpacity="0.8"
+                        strokeWidth="0.8"
+                      />
+                      {lwPositions.map((pos, wIdx) => (
+                        <circle
+                          key={`rl-ring-${wIdx}`}
+                          cx={openX + openW * pos}
+                          cy={bottomBarY + 3}
+                          r="3.2"
+                          fill="#F8FAFC"
+                          stroke="#334155"
+                          strokeWidth="1.05"
+                        />
+                      ))}
+
+                      {/* Exposed heavy-duty Roller Tube + wrapped PVC thickness */}
+                      <rect
+                        x={openX - 2}
+                        y={openY + 1}
+                        width={openW + 4}
+                        height={11 + openFrac * 3.5}
+                        rx="5.5"
+                        fill="url(#msTubeGrad)"
+                        stroke="#475569"
+                        strokeWidth="0.7"
+                      />
+                      {/* End mounting brackets + Chain XL / Hand Crank gear */}
+                      <rect x={openX - 4} y={openY} width="6" height="14" rx="1" fill="#334155" />
+                      <rect x={openX + openW - 2} y={openY} width="6" height="14" rx="1" fill="#334155" />
+                      {/* Beaded Chain XL loop on right side */}
+                      <line
+                        x1={openX + openW + 2}
+                        y1={openY + 12}
+                        x2={openX + openW + 2}
+                        y2={Math.min(deckTopY - 30, openY + openH * 0.6)}
+                        stroke="#CBD5E1"
+                        strokeWidth="1.8"
+                        strokeDasharray="2 2"
+                      />
+                      <line
+                        x1={openX + openW + 5}
+                        y1={openY + 12}
+                        x2={openX + openW + 5}
+                        y2={Math.min(deckTopY - 30, openY + openH * 0.6)}
+                        stroke="#94A3B8"
+                        strokeWidth="1.6"
+                        strokeDasharray="2 2"
+                      />
+                    </g>
+                  )}
+
+                  {/* Weather status badge subtly tucked on lower-left terrace deck */}
+                  <g>
+                    <rect
+                      x="10"
+                      y={canvasH - 26}
+                      width={isRain ? 132 : 98}
+                      height="18"
+                      rx="4"
+                      fill="#141921"
+                      fillOpacity="0.72"
+                    />
+                    <text
+                      x="18"
+                      y={canvasH - 13.5}
+                      fontFamily="Inter, sans-serif"
+                      fontSize="9.5"
+                      fontWeight="500"
+                      fill="#F8FAFC"
+                    >
+                      {isRain
+                        ? openness <= 35
+                          ? 'Tampias hujan tertahan'
+                          : 'Sebagian terbuka · rawan tampias'
+                        : 'Cuaca cerah · outdoor'}
+                    </text>
+                  </g>
+
+                  {/* Architectural Dimension Callouts */}
+                  <g fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#F8FAFC">
+                    <line x1={openX} y1="15" x2={openX + openW} y2="15" stroke="#E2E8F0" strokeWidth="1" />
+                    <line x1={openX} y1="10" x2={openX} y2="20" stroke="#E2E8F0" strokeWidth="1" />
+                    <line x1={openX + openW} y1="10" x2={openX + openW} y2="20" stroke="#E2E8F0" strokeWidth="1" />
+                    <rect x={openX + openW / 2 - 34} y="3" width="68" height="14" rx="3" fill="#141921" fillOpacity="0.65" />
+                    <text x={openX + openW / 2} y="13.5" textAnchor="middle" fontWeight="600">
+                      L {safeW} cm
+                    </text>
+                  </g>
+                  <g fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#1E293B">
+                    <line x1={openX + openW + 18} y1={openY} x2={openX + openW + 18} y2={deckTopY} stroke="#334155" strokeWidth="1" />
+                    <line x1={openX + openW + 13} y1={openY} x2={openX + openW + 23} y2={openY} stroke="#334155" strokeWidth="1" />
+                    <line x1={openX + openW + 13} y1={deckTopY} x2={openX + openW + 23} y2={deckTopY} stroke="#334155" strokeWidth="1" />
+                    <text x={openX + openW + 24} y={openY + openH / 2 + 3} textAnchor="start" fontWeight="600">
+                      T {safeH}
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+        ) : (
         <svg
           viewBox={`0 0 ${canvasW} ${canvasH}`}
           className="w-full h-auto block"
@@ -1123,10 +1785,67 @@ export function WindowVisualizer({
             </text>
           </g>
         </svg>
+        )}
       </div>
 
       {/* Controls footer: fabric color, wall swatches & openness */}
       <div className="px-4 py-3 border-t border-[#E2E5EC] bg-[#FAFBFC] space-y-3">
+        {/* Model & Cuaca Outdoor (khusus Monsoon Blinds) */}
+        {isMonsoon && (
+          <div className="pb-2.5 border-b border-[#E2E5EC] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: 'roman', label: 'Model Roman' },
+                    { id: 'roller', label: 'Model Roller' },
+                  ] as { id: MonsoonVisualModel; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMonsoonModel(opt.id)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeMonsoonModel === opt.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: 'cerah', label: 'Cerah' },
+                    { id: 'hujan', label: 'Hujan Tampias' },
+                  ] as { id: OutdoorWeather; label: string }[]
+                ).map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => setWeatherMode(w.id)}
+                    className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      weatherMode === w.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-[11px] text-[#525B6B]">
+              {activeMonsoonModel === 'roman'
+                ? 'PVC Clear lipat horizontal dengan Backing Bar (BR), Pully (P), Ring U/W/D & kawat sling (LW) penahan angin.'
+                : 'PVC Clear 0,6mm gulung pada Tube dengan Chain/Crank & kawat sling samping penahan angin.'}
+            </p>
+          </div>
+        )}
+
         {/* Kombinasi Warna Slat (khusus Venetian Blinds) */}
         {isVenetian && (
           <div className="pb-2.5 border-b border-[#E2E5EC] space-y-2">
@@ -1215,7 +1934,9 @@ export function WindowVisualizer({
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="text-[11px] font-medium text-[#525B6B]">
-              {isVenetian && venetianColorCount > 1
+              {isMonsoon
+                ? 'Warna Lis Dickson (Anti-UV)'
+                : isVenetian && venetianColorCount > 1
                 ? `Warna Slat #${safeActiveSlotIdx + 1}`
                 : `Warna ${isCurtain ? 'Kain Gorden' : 'Bahan / Slat Blinds'}`}
               <span className="font-mono text-[#141921] ml-1.5 uppercase">
@@ -1275,7 +1996,7 @@ export function WindowVisualizer({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
             <div>
               <span className="block text-[11px] font-medium text-[#525B6B] mb-1.5">
-                Warna Dinding Ruangan
+                {isMonsoon ? 'Warna Tiang / Fasad Luar' : 'Warna Dinding Ruangan'}
               </span>
               <div className="flex items-center gap-2">
                 {WALL_PRESETS.map((wall) => (
@@ -1299,7 +2020,11 @@ export function WindowVisualizer({
             <div>
               <div className="flex items-center justify-between text-[11px] font-medium text-[#525B6B] mb-1">
                 <span>
-                  {isVertical
+                  {isMonsoon
+                    ? activeMonsoonModel === 'roman'
+                      ? 'Tarik Naik (Lipat Roman)'
+                      : 'Gulung Naik (Roller)'
+                    : isVertical
                     ? 'Simulasi Geser Daun'
                     : isHorizontalBlind || isZebraCategory || product.category === 'roller'
                     ? 'Simulasi Tarik Naik'

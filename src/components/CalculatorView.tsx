@@ -14,6 +14,13 @@ import {
   CatalogItem,
   CATEGORY_LABELS,
   CurtainStyle,
+  MonsoonAnchorId,
+  MonsoonBottomGuideId,
+  MonsoonHandCrankStickId,
+  MonsoonJointId,
+  MonsoonMode,
+  MonsoonTubeId,
+  MonsoonWireId,
   MountType,
   ProjectOrder,
   RailType,
@@ -29,6 +36,7 @@ import {
   ZebraSystemId,
 } from '../types/gorden';
 import {
+  calculateSharpPointMonsoon,
   calculateSharpPointRoller,
   calculateSharpPointVenetian,
   calculateSharpPointVertical,
@@ -71,6 +79,18 @@ import {
   getZebraRowsByFamily,
   getZebraSystem,
 } from '../data/zebraMatrix';
+import {
+  MONSOON_ADDONS,
+  MONSOON_ANCHORS,
+  MONSOON_BOTTOM_GUIDES,
+  MONSOON_HAND_CRANK_STICKS,
+  MONSOON_JOINTS,
+  MONSOON_TUBES,
+  MONSOON_WIRES,
+  getMonsoonBackingCount,
+  getMonsoonWireLineCount,
+  matchMonsoonGridCell,
+} from '../data/monsoonMatrix';
 import { WindowVisualizer } from './WindowVisualizer';
 import { CatalogSwatch } from './CatalogSwatch';
 
@@ -126,6 +146,21 @@ export interface CalculatorDraft {
   zebraFamily: ZebraFamilyId;
   zebraRowId: string;
   zebraSystemId: ZebraSystemId;
+  // SharpPoint Monsoon Blinds fields
+  useMonsoonMatrix: boolean;
+  monsoonMode: MonsoonMode;
+  monsoonTubeId: MonsoonTubeId;
+  monsoonJointId: MonsoonJointId;
+  monsoonJointQty: number;
+  monsoonIncludeHandCrankUnit: boolean;
+  monsoonHandCrankStick: MonsoonHandCrankStickId;
+  monsoonIncludeDicksonTrim: boolean;
+  monsoonWireId: MonsoonWireId;
+  monsoonAnchorId: MonsoonAnchorId;
+  monsoonIncludeSikuL: boolean;
+  monsoonIncludeBracketIdler: boolean;
+  monsoonIncludeCarabiner: boolean;
+  monsoonBottomGuideId: MonsoonBottomGuideId;
   customFabricColor?: string | null;
   notes: string;
 }
@@ -281,6 +316,11 @@ export function CalculatorView({
     [draft.zebraFamily, effectiveZebraSystemId]
   );
 
+  const monsoonMatch = useMemo(
+    () => matchMonsoonGridCell(draft.widthCm, draft.heightCm),
+    [draft.widthCm, draft.heightCm]
+  );
+
   const isRollerMode = draft.useRollerMatrix;
   const isVerticalMode = !draft.useRollerMatrix && draft.useVerticalMatrix;
   const isVenetianMode =
@@ -296,8 +336,20 @@ export function CalculatorView({
     !draft.useVenetianMatrix &&
     !draft.useWoodenMatrix &&
     draft.useZebraMatrix;
+  const isMonsoonMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    draft.useMonsoonMatrix;
   const isAnyMatrixMode =
-    isRollerMode || isVerticalMode || isVenetianMode || isWoodenMode || isZebraMode;
+    isRollerMode ||
+    isVerticalMode ||
+    isVenetianMode ||
+    isWoodenMode ||
+    isZebraMode ||
+    isMonsoonMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -405,6 +457,31 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isMonsoonMode) {
+      const rawPrice =
+        draft.monsoonMode === 'grid'
+          ? monsoonMatch.row.prices[monsoonMatch.col.id]
+          : draft.monsoonMode === 'roller_xl'
+          ? MONSOON_ADDONS.rollerXlPerM2
+          : MONSOON_ADDONS.rollerOversizePerM2;
+      return {
+        id: `monsoon-${draft.monsoonMode}`,
+        code: draft.monsoonMode === 'grid' ? monsoonMatch.col.label.replace(' ', '') : 'PVC',
+        name:
+          draft.monsoonMode === 'grid'
+            ? `SharpPoint Monsoon ${monsoonMatch.row.widthLabel} × ${monsoonMatch.col.label}`
+            : draft.monsoonMode === 'roller_xl'
+            ? 'SharpPoint Monsoon Roller XL'
+            : 'SharpPoint Monsoon Roller Oversize',
+        category: 'roller',
+        unit: 'm2',
+        costPrice: applyDiscount(rawPrice, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(rawPrice, settings.rollerClientDiscountPct),
+        colorHex: '#4B5056',
+        opacityLevel: 'Sunscreen',
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
@@ -412,6 +489,7 @@ export function CalculatorView({
     isVenetianMode,
     isWoodenMode,
     isZebraMode,
+    isMonsoonMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
@@ -421,6 +499,8 @@ export function CalculatorView({
     selectedZebraFamily,
     selectedZebraRow,
     effectiveZebraSystemId,
+    monsoonMatch,
+    draft.monsoonMode,
     draft.rollerFabricCode,
     draft.rollerSystemId,
     draft.verticalFabricCode,
@@ -504,6 +584,29 @@ export function CalculatorView({
         settings,
       });
     }
+    if (isMonsoonMode) {
+      return calculateSharpPointMonsoon({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        mode: draft.monsoonMode,
+        tubeId: draft.monsoonTubeId,
+        jointId: draft.monsoonJointId,
+        jointQty: draft.monsoonJointQty,
+        includeHandCrankUnit: draft.monsoonIncludeHandCrankUnit,
+        handCrankStick: draft.monsoonHandCrankStick,
+        includeDicksonTrim: draft.monsoonIncludeDicksonTrim,
+        wireId: draft.monsoonWireId,
+        anchorId: draft.monsoonAnchorId,
+        includeSikuL: draft.monsoonIncludeSikuL,
+        includeBracketIdler: draft.monsoonIncludeBracketIdler,
+        includeCarabiner: draft.monsoonIncludeCarabiner,
+        bottomGuideId: draft.monsoonBottomGuideId,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
     return calculateWindowItem({
       widthCm: draft.widthCm,
       heightCm: draft.heightCm,
@@ -526,6 +629,7 @@ export function CalculatorView({
     isVenetianMode,
     isWoodenMode,
     isZebraMode,
+    isMonsoonMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
@@ -566,6 +670,12 @@ export function CalculatorView({
     const zebraProductName = selectedZebraRow.isSystemOnly
       ? `SharpPoint ${selectedZebraFamily.name} System Only · ${selectedZebraSystem.shortName}`
       : `SharpPoint ${selectedZebraFamily.name} ${selectedZebraRow.series} · ${selectedZebraSystem.shortName}`;
+    const monsoonProductName =
+      draft.monsoonMode === 'grid'
+        ? `SharpPoint Monsoon (${monsoonMatch.row.widthLabel} × ${monsoonMatch.col.label} · ${monsoonMatch.row.hardwareSpec})`
+        : draft.monsoonMode === 'roller_xl'
+        ? 'SharpPoint Monsoon Roller Type XL + Spring (0,6mm PVC)'
+        : 'SharpPoint Monsoon Roller Type + Spring Oversize 50mm';
 
     const windowItem: WindowItem = {
       id: draft.editingWindowId || `win-${Date.now()}`,
@@ -584,6 +694,8 @@ export function CalculatorView({
         ? selectedWoodenVariant.id
         : isZebraMode
         ? selectedZebraRow.id
+        : isMonsoonMode
+        ? `monsoon-${draft.monsoonMode}`
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -595,8 +707,10 @@ export function CalculatorView({
         ? woodenProductName
         : isZebraMode
         ? zebraProductName
+        : isMonsoonMode
+        ? monsoonProductName
         : selectedProduct.name,
-      category: isRollerMode
+      category: isRollerMode || isMonsoonMode
         ? 'roller'
         : isVerticalMode
         ? 'vertical'
@@ -619,6 +733,8 @@ export function CalculatorView({
           ? selectedWoodenVariant.colorHex
           : isZebraMode
           ? selectedZebraRow.colorHex
+          : isMonsoonMode
+          ? '#4B5056'
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
@@ -644,7 +760,7 @@ export function CalculatorView({
         ? draft.rollerSystemId === 'cover_box'
         : isZebraMode
         ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
-        : isVerticalMode || isVenetianMode || isWoodenMode
+        : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode
         ? false
         : isBoxAllowed
         ? draft.includeBoxCover
@@ -680,6 +796,20 @@ export function CalculatorView({
       zebraFamily: isZebraMode ? draft.zebraFamily : undefined,
       zebraRowId: isZebraMode ? selectedZebraRow.id : undefined,
       zebraSystemId: isZebraMode ? effectiveZebraSystemId : undefined,
+      useMonsoonMatrix: isMonsoonMode,
+      monsoonMode: isMonsoonMode ? draft.monsoonMode : undefined,
+      monsoonTubeId: isMonsoonMode ? draft.monsoonTubeId : undefined,
+      monsoonJointId: isMonsoonMode ? draft.monsoonJointId : undefined,
+      monsoonJointQty: isMonsoonMode ? draft.monsoonJointQty : undefined,
+      monsoonIncludeHandCrankUnit: isMonsoonMode ? draft.monsoonIncludeHandCrankUnit : undefined,
+      monsoonHandCrankStick: isMonsoonMode ? draft.monsoonHandCrankStick : undefined,
+      monsoonIncludeDicksonTrim: isMonsoonMode ? draft.monsoonIncludeDicksonTrim : undefined,
+      monsoonWireId: isMonsoonMode ? draft.monsoonWireId : undefined,
+      monsoonAnchorId: isMonsoonMode ? draft.monsoonAnchorId : undefined,
+      monsoonIncludeSikuL: isMonsoonMode ? draft.monsoonIncludeSikuL : undefined,
+      monsoonIncludeBracketIdler: isMonsoonMode ? draft.monsoonIncludeBracketIdler : undefined,
+      monsoonIncludeCarabiner: isMonsoonMode ? draft.monsoonIncludeCarabiner : undefined,
+      monsoonBottomGuideId: isMonsoonMode ? draft.monsoonBottomGuideId : undefined,
       notes: draft.notes.trim(),
       calc,
     };
@@ -955,6 +1085,7 @@ export function CalculatorView({
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
                       useZebraMatrix: false,
+                      useMonsoonMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -975,6 +1106,7 @@ export function CalculatorView({
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
                       useZebraMatrix: false,
+                      useMonsoonMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -995,6 +1127,7 @@ export function CalculatorView({
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
                       useZebraMatrix: false,
+                      useMonsoonMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1015,6 +1148,7 @@ export function CalculatorView({
                       useVenetianMatrix: true,
                       useWoodenMatrix: false,
                       useZebraMatrix: false,
+                      useMonsoonMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1035,6 +1169,7 @@ export function CalculatorView({
                       useVenetianMatrix: false,
                       useWoodenMatrix: true,
                       useZebraMatrix: false,
+                      useMonsoonMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1055,6 +1190,7 @@ export function CalculatorView({
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
                       useZebraMatrix: true,
+                      useMonsoonMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1065,6 +1201,27 @@ export function CalculatorView({
                   }`}
                 >
                   Zebra
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isMonsoonMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Monsoon
                 </button>
               </div>
             </div>
@@ -2152,6 +2309,425 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+            ) : isMonsoonMode ? (
+              <div className="space-y-4">
+                {/* 3-card Monsoon Type selector */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    Pilih Tipe Monsoon Blinds (Outdoor Clear PVC)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          id: 'grid' as MonsoonMode,
+                          title: 'Model Roman (Grid)',
+                          desc: 'PVC Clear + Backing Bar + Pully + Wire Sling',
+                          priceText: `${formatRupiah(
+                            applyDiscount(
+                              monsoonMatch.row.prices[monsoonMatch.col.id],
+                              settings.rollerClientDiscountPct
+                            )
+                          )}/set`,
+                        },
+                        {
+                          id: 'roller_xl' as MonsoonMode,
+                          title: 'Model Roller XL',
+                          desc: 'Max 120×250 cm · Chain XL + Spring',
+                          priceText: `${formatRupiah(
+                            applyDiscount(
+                              MONSOON_ADDONS.rollerXlPerM2,
+                              settings.rollerClientDiscountPct
+                            )
+                          )}/m²`,
+                        },
+                        {
+                          id: 'roller_oversize' as MonsoonMode,
+                          title: 'Model Roller Oversize',
+                          desc: 'Min L 157 cm · Max 200×300 cm',
+                          priceText: `${formatRupiah(
+                            applyDiscount(
+                              MONSOON_ADDONS.rollerOversizePerM2,
+                              settings.rollerClientDiscountPct
+                            )
+                          )}/m²`,
+                        },
+                      ]
+                    ).map((opt) => {
+                      const active = draft.monsoonMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            if (opt.id !== 'grid' && draft.monsoonWireId === 'none' && draft.monsoonAnchorId === 'none') {
+                              onChangeDraft({
+                                monsoonMode: opt.id,
+                                monsoonWireId: 'ss_2.0',
+                                monsoonAnchorId: 'span_6',
+                                monsoonIncludeSikuL: true,
+                              });
+                            } else {
+                              onChangeDraft({ monsoonMode: opt.id });
+                            }
+                          }}
+                          className={`p-3 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/[0.04]'
+                              : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-1">
+                            <span className="text-xs font-semibold text-[#141921]">{opt.title}</span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
+                          </div>
+                          <div className="text-[11px] text-[#525B6B] mt-0.5">{opt.desc}</div>
+                          <div className="font-mono text-xs font-semibold text-[#1E5C53] tabular-nums mt-1.5">
+                            {opt.priceText}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Matched grid tier info chip */}
+                {draft.monsoonMode === 'grid' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-[#F7F8FA] border border-[#E2E5EC] text-xs">
+                    <div>
+                      <span className="text-[#525B6B]">Tier otomatis dari ukuran: </span>
+                      <span className="font-semibold text-[#141921]">
+                        {monsoonMatch.row.widthLabel} × {monsoonMatch.col.label} ({monsoonMatch.col.heightLabel})
+                      </span>
+                    </div>
+                    <span className="font-mono font-medium text-[#1E5C53] bg-[#1E5C53]/10 px-2 py-0.5 rounded">
+                      {monsoonMatch.row.hardwareSpec}
+                    </span>
+                  </div>
+                )}
+
+                {/* Monsoon Accessories */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label
+                      htmlFor="ms-tube"
+                      className="block text-xs font-medium text-[#525B6B] mb-1"
+                    >
+                      Tube Tambahan (per m¹ lebar)
+                    </label>
+                    <select
+                      id="ms-tube"
+                      value={draft.monsoonTubeId}
+                      onChange={(e) =>
+                        onChangeDraft({ monsoonTubeId: e.target.value as MonsoonTubeId })
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                    >
+                      {MONSOON_TUBES.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.label}
+                          {t.pricePerMeter > 0 ? ` (${formatRupiah(t.pricePerMeter)}/m¹)` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="col-span-2">
+                      <label
+                        htmlFor="ms-joint"
+                        className="block text-xs font-medium text-[#525B6B] mb-1"
+                      >
+                        90° Joint Tube
+                      </label>
+                      <select
+                        id="ms-joint"
+                        value={draft.monsoonJointId}
+                        onChange={(e) =>
+                          onChangeDraft({ monsoonJointId: e.target.value as MonsoonJointId })
+                        }
+                        className="w-full px-2.5 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                      >
+                        {MONSOON_JOINTS.map((j) => (
+                          <option key={j.id} value={j.id}>
+                            {j.label}
+                            {j.pricePerPcs > 0 ? ` (${formatRupiah(j.pricePerPcs)})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="ms-joint-qty"
+                        className="block text-xs font-medium text-[#525B6B] mb-1"
+                      >
+                        Qty
+                      </label>
+                      <input
+                        id="ms-joint-qty"
+                        type="number"
+                        min={1}
+                        max={20}
+                        disabled={draft.monsoonJointId === 'none'}
+                        value={draft.monsoonJointQty}
+                        onChange={(e) =>
+                          onChangeDraft({
+                            monsoonJointQty: Math.max(1, Number(e.target.value) || 1),
+                          })
+                        }
+                        className="w-full px-2.5 py-2 text-xs font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="ms-crank-stick"
+                      className="block text-xs font-medium text-[#525B6B] mb-1"
+                    >
+                      Tongkat Hand Crank (pcs)
+                    </label>
+                    <select
+                      id="ms-crank-stick"
+                      value={draft.monsoonHandCrankStick}
+                      onChange={(e) =>
+                        onChangeDraft({
+                          monsoonHandCrankStick: e.target.value as MonsoonHandCrankStickId,
+                        })
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                    >
+                      {MONSOON_HAND_CRANK_STICKS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                          {s.pricePerPcs > 0 ? ` (${formatRupiah(s.pricePerPcs)})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2 flex flex-col justify-end">
+                    <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC]">
+                      <input
+                        type="checkbox"
+                        checked={draft.monsoonIncludeHandCrankUnit}
+                        onChange={(e) =>
+                          onChangeDraft({ monsoonIncludeHandCrankUnit: e.target.checked })
+                        }
+                        className="mt-0.5 accent-[#1E5C53] w-4 h-4"
+                      />
+                      <span className="text-xs">
+                        <span className="font-semibold text-[#141921] block">
+                          Hand Crank Control Unit
+                        </span>
+                        <span className="text-[#525B6B] tabular-nums">
+                          +{formatRupiah(MONSOON_ADDONS.handCrankControlUnit)}/set (incl. bracket + idler)
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC]">
+                  <input
+                    type="checkbox"
+                    checked={draft.monsoonIncludeDicksonTrim}
+                    onChange={(e) =>
+                      onChangeDraft({ monsoonIncludeDicksonTrim: e.target.checked })
+                    }
+                    className="mt-0.5 accent-[#1E5C53] w-4 h-4"
+                  />
+                  <span className="text-xs">
+                    <span className="font-semibold text-[#141921] block">
+                      Tambahan Lis Dickson + Ongkos Kerja
+                    </span>
+                    <span className="text-[#525B6B] tabular-nums">
+                      +{formatRupiah(MONSOON_ADDONS.dicksonTrimPerM2Netto)}/m² (netto) dari luas PVC Clear
+                    </span>
+                  </span>
+                </label>
+
+                {/* Page 3: Komponen Wire / Kawat Sling Stainless */}
+                {(() => {
+                  const lineCount = getMonsoonWireLineCount(draft.widthCm, draft.monsoonMode);
+                  const wireMeters = Math.round(lineCount * (draft.heightCm / 100) * draft.qty * 100) / 100;
+                  const sikuQty = lineCount * 2 * draft.qty;
+                  return (
+                    <div className="p-3.5 rounded-lg bg-[#F7F8FA] border border-[#E2E5EC] space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-semibold text-[#141921]">
+                            Komponen Wire / Kawat Sling Outdoor (Hal. 3)
+                          </h4>
+                          <p className="text-[11px] text-[#525B6B]">
+                            {draft.monsoonMode === 'grid'
+                              ? 'Paket Roman sudah mencakup LW & Siku L standar — pilih hanya bila perlu upgrade/tambahan.'
+                              : 'Penahan angin untuk Model Roller — dihitung otomatis dari tinggi & jumlah jalur wire.'}
+                          </p>
+                        </div>
+                        <span className="text-[10.5px] font-mono font-medium text-[#1E5C53] bg-[#1E5C53]/10 px-2 py-0.5 rounded whitespace-nowrap">
+                          {lineCount} jalur · {formatNumber(wireMeters, 1)} m¹
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="ms-wire"
+                            className="block text-xs font-medium text-[#525B6B] mb-1"
+                          >
+                            Kawat Sling / Nylon String ({formatNumber(wireMeters, 1)} m¹)
+                          </label>
+                          <select
+                            id="ms-wire"
+                            value={draft.monsoonWireId}
+                            onChange={(e) =>
+                              onChangeDraft({ monsoonWireId: e.target.value as MonsoonWireId })
+                            }
+                            className="w-full px-3 py-2 text-xs bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                          >
+                            {MONSOON_WIRES.map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.label}
+                                {w.pricePerMeter > 0 ? ` (${formatRupiah(w.pricePerMeter)}/m¹)` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="ms-anchor"
+                            className="block text-xs font-medium text-[#525B6B] mb-1"
+                          >
+                            Angkur / Pengunci Wire ({lineCount * draft.qty} pcs)
+                          </label>
+                          <select
+                            id="ms-anchor"
+                            value={draft.monsoonAnchorId}
+                            onChange={(e) =>
+                              onChangeDraft({ monsoonAnchorId: e.target.value as MonsoonAnchorId })
+                            }
+                            className="w-full px-3 py-2 text-xs bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                          >
+                            {MONSOON_ANCHORS.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.label}
+                                {a.pricePerLine > 0 ? ` (${formatRupiah(a.pricePerLine)}/jalur)` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <label className="flex items-start gap-2 p-2.5 rounded-lg border border-[#E2E5EC] bg-white cursor-pointer hover:border-[#CBD2DC]">
+                          <input
+                            type="checkbox"
+                            checked={draft.monsoonIncludeSikuL}
+                            onChange={(e) =>
+                              onChangeDraft({ monsoonIncludeSikuL: e.target.checked })
+                            }
+                            className="mt-0.5 accent-[#1E5C53] w-3.5 h-3.5"
+                          />
+                          <span className="text-[11px] leading-snug">
+                            <span className="font-semibold text-[#141921] block">
+                              Siku &ldquo;L&rdquo; SS ({sikuQty} pcs)
+                            </span>
+                            <span className="text-[#525B6B] tabular-nums">
+                              {formatRupiah(MONSOON_ADDONS.sikuLStainlessPerPcs)}/pcs
+                            </span>
+                          </span>
+                        </label>
+
+                        <label className="flex items-start gap-2 p-2.5 rounded-lg border border-[#E2E5EC] bg-white cursor-pointer hover:border-[#CBD2DC]">
+                          <input
+                            type="checkbox"
+                            checked={draft.monsoonIncludeBracketIdler}
+                            onChange={(e) =>
+                              onChangeDraft({ monsoonIncludeBracketIdler: e.target.checked })
+                            }
+                            className="mt-0.5 accent-[#1E5C53] w-3.5 h-3.5"
+                          />
+                          <span className="text-[11px] leading-snug">
+                            <span className="font-semibold text-[#141921] block">
+                              Bracket &amp; Idler 65mm
+                            </span>
+                            <span className="text-[#525B6B] tabular-nums">
+                              {formatRupiah(
+                                MONSOON_ADDONS.mountBracketPerPcs +
+                                  MONSOON_ADDONS.bracketIdlerPerPcs +
+                                  MONSOON_ADDONS.idlerTube65PerPcs
+                              )}
+                              /set
+                            </span>
+                          </span>
+                        </label>
+
+                        <label className="flex items-start gap-2 p-2.5 rounded-lg border border-[#E2E5EC] bg-white cursor-pointer hover:border-[#CBD2DC]">
+                          <input
+                            type="checkbox"
+                            checked={draft.monsoonIncludeCarabiner}
+                            onChange={(e) =>
+                              onChangeDraft({ monsoonIncludeCarabiner: e.target.checked })
+                            }
+                            className="mt-0.5 accent-[#1E5C53] w-3.5 h-3.5"
+                          />
+                          <span className="text-[11px] leading-snug">
+                            <span className="font-semibold text-[#141921] block">
+                              Carabiner + Ring D
+                            </span>
+                            <span className="text-[#525B6B] tabular-nums">
+                              {formatRupiah(
+                                MONSOON_ADDONS.carabinerHookPerPcs + MONSOON_ADDONS.ringDPerPcs
+                              )}
+                              /psg ({lineCount * draft.qty})
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="ms-bottom-guide"
+                          className="block text-xs font-medium text-[#525B6B] mb-1"
+                        >
+                          Heavy Bottom / Stainless Pipe &amp; Side Guide
+                        </label>
+                        <select
+                          id="ms-bottom-guide"
+                          value={draft.monsoonBottomGuideId}
+                          onChange={(e) =>
+                            onChangeDraft({
+                              monsoonBottomGuideId: e.target.value as MonsoonBottomGuideId,
+                            })
+                          }
+                          className="w-full px-3 py-2 text-xs bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                        >
+                          {MONSOON_BOTTOM_GUIDES.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.label}
+                              {g.note ? ` — ${g.note}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Monsoon Warnings */}
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -2355,7 +2931,9 @@ export function CalculatorView({
                   <span className="text-xs">
                     <span className="font-semibold text-[#141921]">Jasa Pemasangan</span>
                     <span className="text-[#525B6B] ml-1.5 tabular-nums">
-                      ({isAnyMatrixMode && draft.rollerInstallMode === 'per_m2'
+                      ({isMonsoonMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(MONSOON_ADDONS.installPerSetNetto)}/set`
+                        : isAnyMatrixMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(settings.rollerInstallRatePerM2)}/m²`
                         : `${formatRupiah(settings.installFeePerUnit)}/unit`})
                     </span>
@@ -2373,7 +2951,7 @@ export function CalculatorView({
                           : 'text-[#525B6B]'
                       }`}
                     >
-                      Per m²
+                      {isMonsoonMode ? 'Per set' : 'Per m²'}
                     </button>
                     <button
                       type="button"
@@ -2426,7 +3004,7 @@ export function CalculatorView({
                 ? draft.rollerSystemId === 'cover_box'
                 : isZebraMode
                 ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
-                : isVerticalMode || isVenetianMode || isWoodenMode
+                : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode
                 ? false
                 : draft.includeBoxCover
             }
@@ -2438,6 +3016,39 @@ export function CalculatorView({
                 : undefined
             }
             zebraFamily={isZebraMode ? draft.zebraFamily : undefined}
+            isMonsoon={isMonsoonMode}
+            monsoonModel={
+              isMonsoonMode
+                ? draft.monsoonMode === 'grid'
+                  ? 'roman'
+                  : 'roller'
+                : undefined
+            }
+            onChangeMonsoonModel={
+              isMonsoonMode
+                ? (model) => {
+                    if (model === 'roman') {
+                      onChangeDraft({ monsoonMode: 'grid' });
+                    } else if (draft.monsoonWireId === 'none' && draft.monsoonAnchorId === 'none') {
+                      onChangeDraft({
+                        monsoonMode:
+                          draft.monsoonMode === 'roller_xl' ? 'roller_xl' : 'roller_oversize',
+                        monsoonWireId: 'ss_2.0',
+                        monsoonAnchorId: 'span_6',
+                        monsoonIncludeSikuL: true,
+                      });
+                    } else {
+                      onChangeDraft({
+                        monsoonMode:
+                          draft.monsoonMode === 'roller_xl' ? 'roller_xl' : 'roller_oversize',
+                      });
+                    }
+                  }
+                : undefined
+            }
+            monsoonBackingCount={
+              isMonsoonMode ? getMonsoonBackingCount(draft.heightCm) : undefined
+            }
             venetianColorCombo={
               isVenetianMode ? draft.venetianColorCombo : undefined
             }
@@ -2480,10 +3091,14 @@ export function CalculatorView({
                     ? 'Wooden Blinds (WPS)'
                     : isZebraMode
                     ? selectedZebraFamily.name
+                    : isMonsoonMode
+                    ? 'Monsoon Blinds'
                     : 'Material Blinds'}{' '}
-                  ({formatNumber(calc.billingQty, isCurtain ? 1 : 2)}{' '}
+                  ({formatNumber(calc.billingQty, isCurtain ? 1 : isMonsoonMode && draft.monsoonMode === 'grid' ? 0 : 2)}{' '}
                   {isCurtain
                     ? 'm'
+                    : isMonsoonMode && draft.monsoonMode === 'grid'
+                    ? 'set'
                     : isRollerMode &&
                       selectedRollerRow.isSystemOnly &&
                       draft.rollerSystemId === 'fabric_only'

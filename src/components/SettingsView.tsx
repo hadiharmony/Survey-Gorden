@@ -247,7 +247,7 @@ export function SettingsView({
       <section className="bg-white border border-[#E2E5EC] rounded-lg p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-[#141921]">
-            03. Diskon Dealer &amp; Instalasi SharpPoint (Roller, Vertical, Venetian, Wooden &amp; Zebra/Venus/Ares)
+            03. Diskon Dealer &amp; Instalasi SharpPoint (Roller, Vertical, Venetian, Wooden, Zebra &amp; Monsoon)
           </h2>
           <p className="text-xs text-[#525B6B] mt-0.5">
             Otomatis menghitung harga modal (dari diskon dealer pabrik) dan harga jual klien dari tabel pricelist resmi SharpPoint.
