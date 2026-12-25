@@ -16,6 +16,7 @@ import { CatalogSwatch } from './CatalogSwatch';
 import { RollerMatrixView } from './RollerMatrixView';
 import { VerticalMatrixView } from './VerticalMatrixView';
 import { VenetianMatrixView } from './VenetianMatrixView';
+import { WoodenMatrixView } from './WoodenMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -31,6 +32,7 @@ interface CatalogViewProps {
     fabricCode?: string
   ) => void;
   onPickVenetianMatrix: (variantId: string, colorCombo: VenetianColorCombo) => void;
+  onPickWoodenMatrix: (variantId: string) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -69,8 +71,11 @@ export function CatalogView({
   onPickRollerMatrix,
   onPickVerticalMatrix,
   onPickVenetianMatrix,
+  onPickWoodenMatrix,
 }: CatalogViewProps) {
-  const [catalogMode, setCatalogMode] = useState<'umum' | 'sharppoint' | 'vertical' | 'venetian'>('sharppoint');
+  const [catalogMode, setCatalogMode] = useState<
+    'umum' | 'sharppoint' | 'vertical' | 'venetian' | 'wooden'
+  >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -145,7 +150,7 @@ export function CatalogView({
               Katalog Kain &amp; Blinds
             </h1>
             <p className="text-sm text-slate-200 mt-1 max-w-xl">
-              Matriks pricelist resmi SharpPoint Roller, Vertical &amp; Venetian Blinds beserta katalog kain umum dalam satu tempat.
+              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian &amp; Wooden Blinds beserta katalog kain umum dalam satu tempat.
             </p>
           </div>
           {catalogMode === 'umum' && (
@@ -198,6 +203,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('wooden')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'wooden'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Wooden Blinds
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -215,6 +231,8 @@ export function CatalogView({
         <VerticalMatrixView settings={settings} onPickCell={onPickVerticalMatrix} />
       ) : catalogMode === 'venetian' ? (
         <VenetianMatrixView settings={settings} onPickVariant={onPickVenetianMatrix} />
+      ) : catalogMode === 'wooden' ? (
+        <WoodenMatrixView settings={settings} onPickVariant={onPickWoodenMatrix} />
       ) : (
         <>
           {/* Category filter bar */}

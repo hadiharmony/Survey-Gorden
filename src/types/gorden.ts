@@ -196,6 +196,21 @@ export interface VenetianVariant {
   opacityLevel: OpacityLevel;
 }
 
+/* ---------- SharpPoint Wooden PVC Slat (WPS) Matrix ---------- */
+export type WoodenSlatSize = 27 | 35 | 50;
+export type WoodenMotorOption = 'none' | 'novo_wt' | 'novo_tuya';
+
+export interface WoodenVariant {
+  id: string;
+  slatName: string;
+  slatWidthMm: WoodenSlatSize;
+  systemLabel: string;
+  pricelistPerM2: number;
+  colorHex: string;
+  opacityLevel: OpacityLevel;
+  note: string;
+}
+
 /* ---------- Calculation & Orders ---------- */
 export interface CalculationResult {
   actualAreaM2: number;
@@ -272,6 +287,12 @@ export interface WindowItem {
   venetianSloped?: boolean;
   venetianMotorOption?: VenetianMotorOption;
   venetianIncludeMotorInstall?: boolean;
+  // Wooden PVC Slat (WPS) Matrix metadata
+  useWoodenMatrix?: boolean;
+  woodenVariantId?: string;
+  woodenUpgradeBox35?: boolean;
+  woodenMotorOption?: WoodenMotorOption;
+  woodenIncludeMotorInstall?: boolean;
   notes: string;
   calc: CalculationResult;
 }

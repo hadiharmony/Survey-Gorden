@@ -76,6 +76,11 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     venetianSloped: false,
     venetianMotorOption: 'none',
     venetianIncludeMotorInstall: true,
+    useWoodenMatrix: false,
+    woodenVariantId: 'wps-50',
+    woodenUpgradeBox35: false,
+    woodenMotorOption: 'none',
+    woodenIncludeMotorInstall: true,
     customFabricColor: null,
     notes: '',
   };
@@ -272,6 +277,11 @@ export default function App() {
       venetianSloped: Boolean(w.venetianSloped),
       venetianMotorOption: w.venetianMotorOption || 'none',
       venetianIncludeMotorInstall: Boolean(w.venetianIncludeMotorInstall ?? true),
+      useWoodenMatrix: Boolean(w.useWoodenMatrix),
+      woodenVariantId: w.woodenVariantId || 'wps-50',
+      woodenUpgradeBox35: Boolean(w.woodenUpgradeBox35),
+      woodenMotorOption: w.woodenMotorOption || 'none',
+      woodenIncludeMotorInstall: Boolean(w.woodenIncludeMotorInstall ?? true),
       customFabricColor: w.colorHexSnapshot || null,
       notes: w.notes || '',
     });
@@ -439,6 +449,7 @@ export default function App() {
                 useRollerMatrix: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
+                useWoodenMatrix: false,
                 productId: itemId,
                 customFabricColor: null,
               }));
@@ -451,6 +462,7 @@ export default function App() {
                 useRollerMatrix: true,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
+                useWoodenMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: fabricCode || '',
@@ -471,6 +483,7 @@ export default function App() {
                 useRollerMatrix: false,
                 useVerticalMatrix: true,
                 useVenetianMatrix: false,
+                useWoodenMatrix: false,
                 verticalRowId: rowId,
                 verticalSystemId: systemId,
                 verticalSlatSize: slatSize,
@@ -487,6 +500,7 @@ export default function App() {
                 useRollerMatrix: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: true,
+                useWoodenMatrix: false,
                 venetianVariantId: variantId,
                 venetianColorCombo: colorCombo,
                 customFabricColor: null,
@@ -494,6 +508,21 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('Varian SharpPoint Venetian dimuat ke kalkulator.');
+            }}
+            onPickWoodenMatrix={(variantId: string) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: true,
+                woodenVariantId: variantId,
+                woodenUpgradeBox35: false,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('Varian SharpPoint Wooden (WPS) dimuat ke kalkulator.');
             }}
           />
         )}

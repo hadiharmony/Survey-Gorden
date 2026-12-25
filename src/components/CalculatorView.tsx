@@ -24,11 +24,13 @@ import {
   VerticalSlatSize,
   VerticalSystemId,
   WindowItem,
+  WoodenMotorOption,
 } from '../types/gorden';
 import {
   calculateSharpPointRoller,
   calculateSharpPointVenetian,
   calculateSharpPointVertical,
+  calculateSharpPointWooden,
   calculateWindowItem,
   formatNumber,
   formatRupiah,
@@ -54,6 +56,11 @@ import {
   getVenetianGroup,
   getVenetianVariant,
 } from '../data/venetianMatrix';
+import {
+  SHARPPOINT_WOODEN_VARIANTS,
+  WOODEN_ADDONS,
+  getWoodenVariant,
+} from '../data/woodenMatrix';
 import { WindowVisualizer } from './WindowVisualizer';
 import { CatalogSwatch } from './CatalogSwatch';
 
@@ -98,6 +105,12 @@ export interface CalculatorDraft {
   venetianSloped: boolean;
   venetianMotorOption: VenetianMotorOption;
   venetianIncludeMotorInstall: boolean;
+  // SharpPoint Wooden PVC Slat (WPS) Blinds fields
+  useWoodenMatrix: boolean;
+  woodenVariantId: string;
+  woodenUpgradeBox35: boolean;
+  woodenMotorOption: WoodenMotorOption;
+  woodenIncludeMotorInstall: boolean;
   customFabricColor?: string | null;
   notes: string;
 }
@@ -221,11 +234,22 @@ export function CalculatorView({
     [selectedVenetianVariant.groupId]
   );
 
+  const selectedWoodenVariant = useMemo(
+    () => getWoodenVariant(draft.woodenVariantId),
+    [draft.woodenVariantId]
+  );
+
   const isRollerMode = draft.useRollerMatrix;
   const isVerticalMode = !draft.useRollerMatrix && draft.useVerticalMatrix;
   const isVenetianMode =
     !draft.useRollerMatrix && !draft.useVerticalMatrix && draft.useVenetianMatrix;
-  const isAnyMatrixMode = isRollerMode || isVerticalMode || isVenetianMode;
+  const isWoodenMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    draft.useWoodenMatrix;
+  const isAnyMatrixMode =
+    isRollerMode || isVerticalMode || isVenetianMode || isWoodenMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -298,16 +322,38 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isWoodenMode) {
+      return {
+        id: selectedWoodenVariant.id,
+        code: `${selectedWoodenVariant.slatWidthMm}MM`,
+        name: `SharpPoint Wooden ${selectedWoodenVariant.slatName}`,
+        category: 'wooden',
+        unit: 'm2',
+        costPrice: applyDiscount(
+          selectedWoodenVariant.pricelistPerM2,
+          settings.rollerDealerDiscountPct
+        ),
+        sellPrice: applyDiscount(
+          selectedWoodenVariant.pricelistPerM2,
+          settings.rollerClientDiscountPct
+        ),
+        colorHex: selectedWoodenVariant.colorHex,
+        opacityLevel: selectedWoodenVariant.opacityLevel,
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
     isVerticalMode,
     isVenetianMode,
+    isWoodenMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
     selectedVenetianVariant,
     selectedVenetianGroup.shortName,
+    selectedWoodenVariant,
     draft.rollerFabricCode,
     draft.rollerSystemId,
     draft.verticalFabricCode,
@@ -365,6 +411,20 @@ export function CalculatorView({
         settings,
       });
     }
+    if (isWoodenMode) {
+      return calculateSharpPointWooden({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        variant: selectedWoodenVariant,
+        upgradeBox35: draft.woodenUpgradeBox35,
+        motorOption: draft.woodenMotorOption,
+        includeMotorInstall: draft.woodenIncludeMotorInstall,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
     return calculateWindowItem({
       widthCm: draft.widthCm,
       heightCm: draft.heightCm,
@@ -385,10 +445,12 @@ export function CalculatorView({
     isRollerMode,
     isVerticalMode,
     isVenetianMode,
+    isWoodenMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
     selectedVenetianVariant,
+    selectedWoodenVariant,
     selectedSheer,
     settings,
   ]);
@@ -418,6 +480,7 @@ export function CalculatorView({
         ? ' · 3+ Warna'
         : '';
     const venetianProductName = `SharpPoint Venetian ${selectedVenetianGroup.shortName} (${selectedVenetianVariant.slatName}${venetianComboSuffix})`;
+    const woodenProductName = `SharpPoint Wooden ${selectedWoodenVariant.slatName} (${selectedWoodenVariant.systemLabel})`;
 
     const windowItem: WindowItem = {
       id: draft.editingWindowId || `win-${Date.now()}`,
@@ -432,6 +495,8 @@ export function CalculatorView({
         ? selectedVerticalRow.id
         : isVenetianMode
         ? selectedVenetianVariant.id
+        : isWoodenMode
+        ? selectedWoodenVariant.id
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -439,6 +504,8 @@ export function CalculatorView({
         ? verticalProductName
         : isVenetianMode
         ? venetianProductName
+        : isWoodenMode
+        ? woodenProductName
         : selectedProduct.name,
       category: isRollerMode
         ? 'roller'
@@ -446,6 +513,8 @@ export function CalculatorView({
         ? 'vertical'
         : isVenetianMode
         ? 'venetian'
+        : isWoodenMode
+        ? 'wooden'
         : selectedProduct.category,
       colorHexSnapshot:
         draft.customFabricColor ||
@@ -455,6 +524,8 @@ export function CalculatorView({
           ? selectedVerticalRow.colorHex
           : isVenetianMode
           ? selectedVenetianVariant.colorHex
+          : isWoodenMode
+          ? selectedWoodenVariant.colorHex
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
@@ -478,7 +549,7 @@ export function CalculatorView({
           : undefined,
       includeBoxCover: isRollerMode
         ? draft.rollerSystemId === 'cover_box'
-        : isVerticalMode || isVenetianMode
+        : isVerticalMode || isVenetianMode || isWoodenMode
         ? false
         : isBoxAllowed
         ? draft.includeBoxCover
@@ -505,6 +576,11 @@ export function CalculatorView({
       venetianSloped: isVenetianMode ? draft.venetianSloped : undefined,
       venetianMotorOption: isVenetianMode ? draft.venetianMotorOption : undefined,
       venetianIncludeMotorInstall: isVenetianMode ? draft.venetianIncludeMotorInstall : undefined,
+      useWoodenMatrix: isWoodenMode,
+      woodenVariantId: isWoodenMode ? selectedWoodenVariant.id : undefined,
+      woodenUpgradeBox35: isWoodenMode ? draft.woodenUpgradeBox35 : undefined,
+      woodenMotorOption: isWoodenMode ? draft.woodenMotorOption : undefined,
+      woodenIncludeMotorInstall: isWoodenMode ? draft.woodenIncludeMotorInstall : undefined,
       notes: draft.notes.trim(),
       calc,
     };
@@ -778,6 +854,7 @@ export function CalculatorView({
                       useRollerMatrix: false,
                       useVerticalMatrix: false,
                       useVenetianMatrix: false,
+                      useWoodenMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -796,6 +873,7 @@ export function CalculatorView({
                       useRollerMatrix: true,
                       useVerticalMatrix: false,
                       useVenetianMatrix: false,
+                      useWoodenMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -814,6 +892,7 @@ export function CalculatorView({
                       useRollerMatrix: false,
                       useVerticalMatrix: true,
                       useVenetianMatrix: false,
+                      useWoodenMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -832,6 +911,7 @@ export function CalculatorView({
                       useRollerMatrix: false,
                       useVerticalMatrix: false,
                       useVenetianMatrix: true,
+                      useWoodenMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -842,6 +922,25 @@ export function CalculatorView({
                   }`}
                 >
                   Venetian
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isWoodenMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Wooden
                 </button>
               </div>
             </div>
@@ -1595,6 +1694,177 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+            ) : isWoodenMode ? (
+              <div className="space-y-4">
+                {/* 3 Wooden PVC Slat Sizes */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    Pilih Ukuran Daun Wooden PVC Slat (WPS)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {SHARPPOINT_WOODEN_VARIANTS.map((v) => {
+                      const active = v.id === selectedWoodenVariant.id;
+                      const sellPrice = applyDiscount(
+                        v.pricelistPerM2,
+                        settings.rollerClientDiscountPct
+                      );
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeDraft({
+                              woodenVariantId: v.id,
+                              woodenUpgradeBox35:
+                                v.slatWidthMm === 27 ? draft.woodenUpgradeBox35 : false,
+                              customFabricColor: null,
+                            })
+                          }
+                          className={`p-2.5 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/[0.05]'
+                              : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141921] truncate">
+                              <span
+                                className="w-2.5 h-2.5 rounded-xs border border-black/15 shrink-0"
+                                style={{ backgroundColor: v.colorHex }}
+                              />
+                              {v.slatName}
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
+                          </div>
+                          <div className="font-mono text-[11px] font-medium text-[#141921] tabular-nums mt-0.5">
+                            {formatRupiah(sellPrice)}
+                            <span className="text-[#525B6B] font-normal">/m²</span>
+                          </div>
+                          <div className="text-[10px] text-[#525B6B] mt-0.5">
+                            {v.systemLabel}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Upgrade Box 27mm -> 35mm (Manual) */}
+                {selectedWoodenVariant.slatWidthMm === 27 &&
+                  draft.woodenMotorOption === 'none' && (
+                    <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC]">
+                      <input
+                        type="checkbox"
+                        checked={draft.woodenUpgradeBox35}
+                        onChange={(e) =>
+                          onChangeDraft({ woodenUpgradeBox35: e.target.checked })
+                        }
+                        className="mt-0.5 accent-[#1E5C53] w-4 h-4 shrink-0"
+                      />
+                      <span className="text-xs leading-snug">
+                        <span className="font-semibold text-[#141921] block">
+                          Upgrade Box 27mm ke 35mm (Manual / Pull Cord)
+                        </span>
+                        <span className="text-[#525B6B] font-mono tabular-nums">
+                          +{formatRupiah(
+                            applyDiscount(
+                              WOODEN_ADDONS.upgradeBox27To35PerMeter,
+                              settings.rollerClientDiscountPct
+                            )
+                          )}
+                          /m¹ lebar
+                        </span>
+                      </span>
+                    </label>
+                  )}
+
+                {/* Motorized System for WPS Blinds */}
+                <div className="pt-3 border-t border-[#E2E5EC] space-y-3">
+                  <span className="block text-xs font-medium text-[#525B6B]">
+                    Sistem Motorized WPS (Box 50mm + NOVO Fullset)
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+                    <div>
+                      <label
+                        htmlFor="wd-motor-select"
+                        className="block text-[11px] font-medium text-[#525B6B] mb-1"
+                      >
+                        Box 50mm Motorized + Motor NOVO
+                      </label>
+                      <select
+                        id="wd-motor-select"
+                        value={draft.woodenMotorOption}
+                        onChange={(e) => {
+                          const val = e.target.value as WoodenMotorOption;
+                          onChangeDraft({
+                            woodenMotorOption: val,
+                            woodenUpgradeBox35:
+                              val === 'none' ? draft.woodenUpgradeBox35 : false,
+                            woodenIncludeMotorInstall:
+                              val === 'none' ? false : draft.woodenIncludeMotorInstall,
+                          });
+                        }}
+                        className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                      >
+                        <option value="none">Manual (Tanpa Motor)</option>
+                        <option value="novo_wt">
+                          K 35-TP 6/28 WT (+
+                          {formatRupiah(
+                            applyDiscount(
+                              WOODEN_ADDONS.motorNovoWt,
+                              settings.rollerClientDiscountPct
+                            )
+                          )}
+                          )
+                        </option>
+                        <option value="novo_tuya">
+                          K 35-TP 6/28 TUYA (+
+                          {formatRupiah(
+                            applyDiscount(
+                              WOODEN_ADDONS.motorNovoTuya,
+                              settings.rollerClientDiscountPct
+                            )
+                          )}
+                          )
+                        </option>
+                      </select>
+                    </div>
+
+                    {draft.woodenMotorOption !== 'none' && (
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC] h-[38px]">
+                        <input
+                          type="checkbox"
+                          checked={draft.woodenIncludeMotorInstall}
+                          onChange={(e) =>
+                            onChangeDraft({ woodenIncludeMotorInstall: e.target.checked })
+                          }
+                          className="accent-[#1E5C53] w-4 h-4 shrink-0"
+                        />
+                        <span className="text-[11px] text-[#141921] truncate">
+                          Pasang Motorized (+
+                          <span className="font-mono tabular-nums">
+                            {formatRupiah(WOODEN_ADDONS.motorInstallPerSetNetto)}
+                          </span>{' '}
+                          netto)
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+
+                {/* Wooden Warnings */}
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -1867,7 +2137,7 @@ export function CalculatorView({
             includeBoxCover={
               isRollerMode
                 ? draft.rollerSystemId === 'cover_box'
-                : isVerticalMode || isVenetianMode
+                : isVerticalMode || isVenetianMode || isWoodenMode
                 ? false
                 : draft.includeBoxCover
             }
@@ -1901,6 +2171,8 @@ export function CalculatorView({
                     ? 'Vertical Blinds'
                     : isVenetianMode
                     ? 'Venetian Blinds'
+                    : isWoodenMode
+                    ? 'Wooden Blinds (WPS)'
                     : 'Material Blinds'}{' '}
                   ({formatNumber(calc.billingQty, isCurtain ? 1 : 2)}{' '}
                   {isCurtain

@@ -15,6 +15,8 @@ import {
   VerticalMotorOption,
   VerticalSlatSize,
   VerticalSystemId,
+  WoodenMotorOption,
+  WoodenVariant,
 } from '../types/gorden';
 import {
   SHARPPOINT_SYSTEMS,
@@ -23,6 +25,7 @@ import {
 } from '../data/rollerMatrix';
 import { VERTICAL_ADDONS, getVerticalSystem } from '../data/verticalMatrix';
 import { VENETIAN_ADDONS, getVenetianGroup } from '../data/venetianMatrix';
+import { WOODEN_ADDONS } from '../data/woodenMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -622,6 +625,114 @@ export function calculateSharpPointVenetian(input: {
     if (input.installMode === 'per_m2') {
       const installArea = Math.max(VENETIAN_ADDONS.installMinM2, actualAreaM2);
       installSell = Math.round(installArea * VENETIAN_ADDONS.installRatePerM2Netto);
+      installCost = Math.round(installSell * 0.75);
+    } else {
+      installSell = input.settings.installFeePerUnit * qty;
+      installCost = input.settings.installCostPerUnit * qty;
+    }
+  }
+
+  return finalizeResult({
+    actualAreaM2,
+    billingQty,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: 0,
+    railMetersSheer: 0,
+    ringsOrHooks: 0,
+    bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: 0,
+    railCost: 0,
+    sewingSell: 0,
+    sewingCost: 0,
+    addonsSell,
+    addonsCost,
+    addonsLabel: addonTags.join(', '),
+    installSell,
+    installCost,
+    breakdownText,
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
+export function calculateSharpPointWooden(input: {
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  variant: WoodenVariant;
+  upgradeBox35: boolean;
+  motorOption: WoodenMotorOption;
+  includeMotorInstall: boolean;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const wCm = Math.max(10, Number(input.widthCm) || 100);
+  const hCm = Math.max(10, Number(input.heightCm) || 100);
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const wM = wCm / 100;
+  const hM = hCm / 100;
+  const effW = Math.max(1, wM);
+  const effH = Math.max(1, hM);
+  const actualAreaM2 = wM * hM * qty;
+  const billingQty = Math.round(effW * effH * qty * 100) / 100;
+
+  const sellUnit = applyDiscount(
+    input.variant.pricelistPerM2,
+    input.settings.rollerClientDiscountPct
+  );
+  const costUnit = applyDiscount(
+    input.variant.pricelistPerM2,
+    input.settings.rollerDealerDiscountPct
+  );
+
+  const materialSell = Math.round(billingQty * sellUnit);
+  const materialCost = Math.round(billingQty * costUnit);
+
+  const breakdownText = `${input.variant.slatName} (${input.variant.systemLabel}) · ${formatNumber(billingQty, 2)} m² (min. 1,00 m²/unit)`;
+
+  let rawDiscountableAddons = 0;
+  let nettoAddons = 0;
+  const addonTags: string[] = [];
+  const warnings: string[] = [];
+
+  if (input.upgradeBox35 && input.variant.slatWidthMm === 27 && input.motorOption === 'none') {
+    rawDiscountableAddons += Math.round(WOODEN_ADDONS.upgradeBox27To35PerMeter * effW * qty);
+    addonTags.push('Upgrade Box 35mm');
+  }
+
+  if (input.motorOption !== 'none') {
+    rawDiscountableAddons += Math.round(WOODEN_ADDONS.box50MotorizedPerMeter * effW * qty);
+    rawDiscountableAddons +=
+      (input.motorOption === 'novo_tuya'
+        ? WOODEN_ADDONS.motorNovoTuya
+        : WOODEN_ADDONS.motorNovoWt) * qty;
+    addonTags.push(input.motorOption === 'novo_tuya' ? 'Motor TUYA' : 'Motor WT');
+    if (input.includeMotorInstall) {
+      nettoAddons += WOODEN_ADDONS.motorInstallPerSetNetto * qty;
+      addonTags.push('Pasang Motor');
+    }
+    if (input.variant.slatWidthMm !== 50) {
+      warnings.push('Motorized Box 50mm direkomendasikan untuk slat WPS 50mm.');
+    }
+  }
+
+  const addonsSell =
+    applyDiscount(rawDiscountableAddons, input.settings.rollerClientDiscountPct) + nettoAddons;
+  const addonsCost =
+    applyDiscount(rawDiscountableAddons, input.settings.rollerDealerDiscountPct) +
+    Math.round(nettoAddons * 0.8);
+
+  let installSell = 0;
+  let installCost = 0;
+  if (input.includeInstall) {
+    if (input.installMode === 'per_m2') {
+      const installArea = Math.max(WOODEN_ADDONS.installMinM2, actualAreaM2);
+      installSell = Math.round(installArea * WOODEN_ADDONS.installRatePerM2Netto);
       installCost = Math.round(installSell * 0.75);
     } else {
       installSell = input.settings.installFeePerUnit * qty;
