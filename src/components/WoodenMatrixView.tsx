@@ -24,10 +24,17 @@ export function WoodenMatrixView({ settings, onPickVariant }: WoodenMatrixViewPr
     [slatFilter]
   );
 
-  const computePrice = (raw: number, isNetto = false) => {
+  const computePrice = (raw: number, isNetto = false, isMotorized = false) => {
     if (isNetto) return raw;
     if (priceMode === 'modal') return applyDiscount(raw, settings.rollerDealerDiscountPct);
-    if (priceMode === 'jual') return applyDiscount(raw, settings.rollerClientDiscountPct);
+    if (priceMode === 'jual') {
+      return applyDiscount(
+        raw,
+        isMotorized
+          ? settings.rollerMotorizedClientDiscountPct
+          : settings.rollerClientDiscountPct
+      );
+    }
     return raw;
   };
 
@@ -151,13 +158,17 @@ export function WoodenMatrixView({ settings, onPickVariant }: WoodenMatrixViewPr
             <h3 className="text-sm font-semibold text-[#141921]">
               Motorized System for WPS Blinds
             </h3>
-            <span className="text-[11px] text-[#525B6B] whitespace-nowrap">Fullset NOVO</span>
+            <span className="text-[11px] text-[#525B6B] whitespace-nowrap">
+              {priceMode === 'jual' && settings.rollerMotorizedClientDiscountPct > 0
+                ? `Fullset NOVO (-${settings.rollerMotorizedClientDiscountPct}%)`
+                : 'Fullset NOVO'}
+            </span>
           </div>
           <div className="divide-y divide-[#EEF0F4] text-xs">
             <div className="py-2 flex items-center justify-between gap-3">
               <span className="text-[#334155]">Box 50mm Motorized</span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
-                {formatRupiah(computePrice(WOODEN_ADDONS.box50MotorizedPerMeter))}/m¹
+                {formatRupiah(computePrice(WOODEN_ADDONS.box50MotorizedPerMeter, false, true))}/m¹
               </span>
             </div>
             <div className="py-2 flex items-center justify-between gap-3">
@@ -165,7 +176,7 @@ export function WoodenMatrixView({ settings, onPickVariant }: WoodenMatrixViewPr
                 Motor NOVO K 35-TP 6/28 WT (Motor, Receiver, Remote)
               </span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
-                {formatRupiah(computePrice(WOODEN_ADDONS.motorNovoWt))}/unit
+                {formatRupiah(computePrice(WOODEN_ADDONS.motorNovoWt, false, true))}/unit
               </span>
             </div>
             <div className="py-2 flex items-center justify-between gap-3">
@@ -173,7 +184,7 @@ export function WoodenMatrixView({ settings, onPickVariant }: WoodenMatrixViewPr
                 Motor NOVO K 35-TP 6/28 TUYA (Motor, Receiver, Remote)
               </span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
-                {formatRupiah(computePrice(WOODEN_ADDONS.motorNovoTuya))}/unit
+                {formatRupiah(computePrice(WOODEN_ADDONS.motorNovoTuya, false, true))}/unit
               </span>
             </div>
           </div>

@@ -247,14 +247,14 @@ export function SettingsView({
       <section className="bg-white border border-[#E2E5EC] rounded-lg p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-[#141921]">
-            03. Diskon Dealer &amp; Instalasi SharpPoint (Roller, Vertical, Venetian, Wooden, Zebra &amp; Monsoon)
+            03. Diskon Dealer &amp; Instalasi SharpPoint (Roller, Vertical, Venetian, Wooden, Zebra, Monsoon &amp; PVC Strip)
           </h2>
           <p className="text-xs text-[#525B6B] mt-0.5">
-            Otomatis menghitung harga modal (dari diskon dealer pabrik) dan harga jual klien dari tabel pricelist resmi SharpPoint.
+            Harga di katalog adalah harga jual sebelum diskon. Atur diskon modal dealer, diskon klien item <strong>Non-Motorized</strong> (default 30%), dan diskon klien item <strong>Motorized System</strong> seperti motor, remote control &amp; track/box motorized (default 20%).
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 text-xs">
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Diskon Dealer / Modal (%)</label>
             <input
@@ -271,7 +271,7 @@ export function SettingsView({
             />
           </div>
           <div>
-            <label className="block font-medium text-[#525B6B] mb-1">Diskon Jual Klien (%)</label>
+            <label className="block font-medium text-[#525B6B] mb-1">Diskon Non-Motorized (%)</label>
             <input
               type="number"
               min={0}
@@ -280,6 +280,24 @@ export function SettingsView({
               onChange={(e) =>
                 onUpdateSettings({
                   rollerClientDiscountPct: Math.max(0, Math.min(60, Number(e.target.value))),
+                })
+              }
+              className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-[#525B6B] mb-1">Diskon Motorized (%)</label>
+            <input
+              type="number"
+              min={0}
+              max={60}
+              value={settings.rollerMotorizedClientDiscountPct}
+              onChange={(e) =>
+                onUpdateSettings({
+                  rollerMotorizedClientDiscountPct: Math.max(
+                    0,
+                    Math.min(60, Number(e.target.value))
+                  ),
                 })
               }
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"

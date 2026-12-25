@@ -19,6 +19,7 @@ import {
   CatalogItem,
   MonsoonMode,
   ProjectOrder,
+  PvcStripModel,
   RollerSystemId,
   VenetianColorCombo,
   VerticalSlatSize,
@@ -58,6 +59,10 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     includeBoxCover: false,
     includeInstall: true,
     useRollerMatrix: false,
+    isRollerOutdoor: false,
+    rollerOutdoorOperation: 'manual_crank',
+    rollerOutdoorMotorOption: 'novo_wt',
+    rollerOutdoorIncludeMotorInstall: true,
     rollerRowId: 'sp-bos-6011',
     rollerSystemId: 'chain_hd_xl',
     rollerFabricCode: '6011',
@@ -102,6 +107,12 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     monsoonIncludeBracketIdler: false,
     monsoonIncludeCarabiner: false,
     monsoonBottomGuideId: 'none',
+    usePvcStripMatrix: false,
+    pvcStripModel: 'reguler',
+    pvcStripOverlap: 'overlap_25',
+    pvcStripIncludeCoverPlate: true,
+    pvcStripIncludeBottomCover: true,
+    pvcStripIncludeAssembly: true,
     customFabricColor: null,
     notes: '',
   };
@@ -277,6 +288,10 @@ export default function App() {
       includeBoxCover: w.includeBoxCover,
       includeInstall: w.includeInstall,
       useRollerMatrix: Boolean(w.useRollerMatrix),
+      isRollerOutdoor: Boolean(w.isRollerOutdoor),
+      rollerOutdoorOperation: w.rollerOutdoorOperation || 'manual_crank',
+      rollerOutdoorMotorOption: w.rollerOutdoorMotorOption || 'novo_wt',
+      rollerOutdoorIncludeMotorInstall: Boolean(w.rollerOutdoorIncludeMotorInstall ?? true),
       rollerRowId: w.rollerRowId || 'sp-bos-6011',
       rollerSystemId: w.rollerSystemId || 'chain_hd_xl',
       rollerFabricCode: w.rollerFabricCode || '',
@@ -321,6 +336,12 @@ export default function App() {
       monsoonIncludeBracketIdler: Boolean(w.monsoonIncludeBracketIdler),
       monsoonIncludeCarabiner: Boolean(w.monsoonIncludeCarabiner),
       monsoonBottomGuideId: w.monsoonBottomGuideId || 'none',
+      usePvcStripMatrix: Boolean(w.usePvcStripMatrix),
+      pvcStripModel: w.pvcStripModel || 'reguler',
+      pvcStripOverlap: w.pvcStripOverlap || 'overlap_25',
+      pvcStripIncludeCoverPlate: Boolean(w.pvcStripIncludeCoverPlate ?? true),
+      pvcStripIncludeBottomCover: Boolean(w.pvcStripIncludeBottomCover ?? true),
+      pvcStripIncludeAssembly: Boolean(w.pvcStripIncludeAssembly ?? true),
       customFabricColor: w.colorHexSnapshot || null,
       notes: w.notes || '',
     });
@@ -486,11 +507,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: false,
+                isRollerOutdoor: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
                 productId: itemId,
                 customFabricColor: null,
               }));
@@ -501,11 +524,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: true,
+                isRollerOutdoor: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: fabricCode || '',
@@ -514,6 +539,33 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('Kombinasi SharpPoint Roller dimuat ke kalkulator.');
+            }}
+            onPickRollerOutdoor={(rowId: string, systemId: RollerSystemId) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: true,
+                isRollerOutdoor: true,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
+                rollerRowId: rowId,
+                rollerSystemId: systemId,
+                rollerFabricCode: 'Serge Ferrari',
+                monsoonWireId: prev.monsoonWireId === 'none' ? 'ss_2.0' : prev.monsoonWireId,
+                monsoonAnchorId: prev.monsoonAnchorId === 'none' ? 'span_6' : prev.monsoonAnchorId,
+                monsoonIncludeSikuL: true,
+                rollerOutdoorOperation: 'manual_crank',
+                monsoonIncludeHandCrankUnit: true,
+                monsoonHandCrankStick:
+                  prev.monsoonHandCrankStick === 'none' ? '1.5m' : prev.monsoonHandCrankStick,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('Roller Blinds Outdoor (Serge Ferrari) & komponen outdoor dimuat.');
             }}
             onPickVerticalMatrix={(
               rowId: string,
@@ -524,11 +576,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: false,
+                isRollerOutdoor: false,
                 useVerticalMatrix: true,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
                 verticalRowId: rowId,
                 verticalSystemId: systemId,
                 verticalSlatSize: slatSize,
@@ -543,11 +597,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: false,
+                isRollerOutdoor: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: true,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
                 venetianVariantId: variantId,
                 venetianColorCombo: colorCombo,
                 customFabricColor: null,
@@ -560,11 +616,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: false,
+                isRollerOutdoor: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: true,
                 useZebraMatrix: false,
                 useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
                 woodenVariantId: variantId,
                 woodenUpgradeBox35: false,
                 customFabricColor: null,
@@ -581,11 +639,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: false,
+                isRollerOutdoor: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: true,
                 useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
                 zebraFamily: family,
                 zebraRowId: rowId,
                 zebraSystemId: systemId,
@@ -603,11 +663,13 @@ export default function App() {
               setDraft((prev) => ({
                 ...prev,
                 useRollerMatrix: false,
+                isRollerOutdoor: false,
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
                 useZebraMatrix: false,
                 useMonsoonMatrix: true,
+                usePvcStripMatrix: false,
                 monsoonMode: mode,
                 monsoonWireId: mode === 'grid' ? 'none' : 'ss_2.0',
                 monsoonAnchorId: mode === 'grid' ? 'none' : 'span_6',
@@ -619,6 +681,30 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('SharpPoint Monsoon Blinds dimuat ke kalkulator.');
+            }}
+            onPickPvcStripMatrix={(
+              model: PvcStripModel,
+              sampleWidthCm?: number,
+              sampleHeightCm?: number
+            ) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                isRollerOutdoor: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: false,
+                usePvcStripMatrix: true,
+                pvcStripModel: model,
+                widthCm: sampleWidthCm ?? prev.widthCm,
+                heightCm: sampleHeightCm ?? prev.heightCm,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('SharpPoint PVC Strip Curtain dimuat ke kalkulator.');
             }}
           />
         )}

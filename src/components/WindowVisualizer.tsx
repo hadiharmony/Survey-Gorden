@@ -24,9 +24,18 @@ interface WindowVisualizerProps {
   slatWidthMm?: number;
   zebraFamily?: ZebraFamilyId;
   isMonsoon?: boolean;
+  isRollerOutdoor?: boolean;
+  outdoorOperation?: 'manual_crank' | 'motorized';
+  onChangeOutdoorOperation?: (op: 'manual_crank' | 'motorized') => void;
   monsoonModel?: 'roman' | 'roller';
   onChangeMonsoonModel?: (model: 'roman' | 'roller') => void;
   monsoonBackingCount?: number;
+  isPvcStrip?: boolean;
+  pvcStripModel?: 'reguler' | 'magnetic';
+  onChangePvcStripModel?: (model: 'reguler' | 'magnetic') => void;
+  pvcStripCount?: number;
+  pvcStripIncludeCoverPlate?: boolean;
+  pvcStripIncludeBottomCover?: boolean;
   venetianColorCombo?: VenetianColorCombo;
   onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
@@ -36,6 +45,7 @@ interface WindowVisualizerProps {
 type DayLight = 'siang' | 'sore' | 'malam';
 type OutdoorWeather = 'cerah' | 'hujan';
 type MonsoonVisualModel = 'roman' | 'roller';
+type PvcStripTint = 'clear' | 'cool_blue' | 'amber';
 type VenetianComboPattern = 'blok' | 'selang';
 
 const DEFAULT_VENETIAN_EXTRAS: [string, string, string, string] = [
@@ -69,9 +79,18 @@ export function WindowVisualizer({
   slatWidthMm,
   zebraFamily,
   isMonsoon,
+  isRollerOutdoor,
+  outdoorOperation,
+  onChangeOutdoorOperation,
   monsoonModel,
   onChangeMonsoonModel,
   monsoonBackingCount,
+  isPvcStrip,
+  pvcStripModel,
+  onChangePvcStripModel,
+  pvcStripCount,
+  pvcStripIncludeCoverPlate,
+  pvcStripIncludeBottomCover,
   venetianColorCombo,
   onChangeVenetianColorCombo,
   fabricColorOverride,
@@ -81,7 +100,11 @@ export function WindowVisualizer({
   const [localFabricHex, setLocalFabricHex] = useState<string | null>(null);
   const [lightMode, setLightMode] = useState<DayLight>('siang');
   const [weatherMode, setWeatherMode] = useState<OutdoorWeather>('hujan');
+  const [coldRoomOn, setColdRoomOn] = useState(true);
+  const [stripTint, setStripTint] = useState<PvcStripTint>('clear');
+  const [localPvcStripModel, setLocalPvcStripModel] = useState<'reguler' | 'magnetic'>('reguler');
   const [localMonsoonModel, setLocalMonsoonModel] = useState<MonsoonVisualModel>('roman');
+  const [localOutdoorOp, setLocalOutdoorOp] = useState<'manual_crank' | 'motorized'>('manual_crank');
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
   // -90° = tutup kiri/bawah, 0° = bilah lurus terbuka penuh, +90° = tutup kanan/atas
   const [slatTilt, setSlatTilt] = useState(-70);
@@ -94,8 +117,21 @@ export function WindowVisualizer({
     useState<[string, string, string, string]>(DEFAULT_VENETIAN_EXTRAS);
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
 
+  const activePvcStripModel: 'reguler' | 'magnetic' =
+    pvcStripModel !== undefined ? pvcStripModel : localPvcStripModel;
+  const setPvcStripModel = (model: 'reguler' | 'magnetic') => {
+    if (onChangePvcStripModel) onChangePvcStripModel(model);
+    else setLocalPvcStripModel(model);
+  };
+
   const activeMonsoonModel: MonsoonVisualModel =
     monsoonModel !== undefined ? monsoonModel : localMonsoonModel;
+  const activeOutdoorOp: 'manual_crank' | 'motorized' =
+    outdoorOperation !== undefined ? outdoorOperation : localOutdoorOp;
+  const setOutdoorOp = (op: 'manual_crank' | 'motorized') => {
+    setLocalOutdoorOp(op);
+    if (onChangeOutdoorOperation) onChangeOutdoorOperation(op);
+  };
   const setMonsoonModel = (model: MonsoonVisualModel) => {
     if (onChangeMonsoonModel) onChangeMonsoonModel(model);
     else setLocalMonsoonModel(model);
@@ -264,10 +300,24 @@ export function WindowVisualizer({
       <div className="px-4 py-3 border-b border-[#E2E5EC] flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[#141921]">
-            {isMonsoon ? 'Simulasi Outdoor Teras' : 'Simulasi Visual Jendela'}
+            {isPvcStrip
+              ? 'Simulasi Pintu Ruang Pendingin'
+              : isRollerOutdoor
+              ? 'Simulasi Roller Outdoor'
+              : isMonsoon
+              ? 'Simulasi Outdoor Teras'
+              : 'Simulasi Visual Jendela'}
           </h3>
           <p className="text-xs text-[#525B6B] tabular-nums">
-            {isMonsoon
+            {isPvcStrip
+              ? `Proporsi ${safeW} × ${safeH} cm · ${
+                  activePvcStripModel === 'magnetic' ? 'Magnetic 35cm' : 'Reguler 20cm'
+                } · ${pvcStripCount || (activePvcStripModel === 'magnetic' ? Math.max(1, Math.ceil(safeW / 35)) : Math.max(1, Math.ceil(safeW / 15)))} daun`
+              : isRollerOutdoor
+              ? `Proporsi ${safeW} × ${safeH} cm · Serge Ferrari · ${
+                  activeOutdoorOp === 'motorized' ? 'Motorized (Remote)' : 'Manual Hand Crank'
+                }`
+              : isMonsoon
               ? `Proporsi ${safeW} × ${safeH} cm · Model ${
                   activeMonsoonModel === 'roman' ? 'Roman' : 'Roller'
                 } · Kawat Sling`
@@ -296,18 +346,386 @@ export function WindowVisualizer({
       </div>
 
       <div className="relative" style={{ backgroundColor: wallHex }}>
-        {isMonsoon ? (
-          /* Dedicated Outdoor Terrace / Patio Monsoon Blinds SVG Scene */
+        {isPvcStrip ? (
+          /* Dedicated Cold Room / Refrigerated Storage Doorway SVG Scene */
           <svg
             viewBox={`0 0 ${canvasW} ${canvasH}`}
             className="w-full h-auto block"
             style={{ filter: `brightness(${wallAmbient})` }}
             role="img"
-            aria-label={`Simulasi outdoor Monsoon Blinds Model ${
-              activeMonsoonModel === 'roman' ? 'Roman' : 'Roller'
-            } pada teras ${safeW} kali ${safeH} cm`}
+            aria-label={`Simulasi PVC Strip Curtain ${
+              activePvcStripModel === 'magnetic' ? 'Magnetic 35cm' : 'Reguler 20cm'
+            } pada pintu ruang pendingin ${safeW} kali ${safeH} cm`}
           >
             {(() => {
+              const floorY = 236;
+              const maxDoorW = 240;
+              const maxDoorH = 186;
+              const dRatio = safeW / safeH;
+              let doorW = maxDoorW;
+              let doorH = doorW / dRatio;
+              if (doorH > maxDoorH) {
+                doorH = maxDoorH;
+                doorW = doorH * dRatio;
+              }
+              doorW = Math.max(96, doorW);
+              doorH = Math.max(116, doorH);
+              const doorX = (canvasW - doorW) / 2;
+              const doorY = floorY - doorH;
+
+              const strips = Math.max(
+                2,
+                Math.min(
+                  18,
+                  pvcStripCount ||
+                    (activePvcStripModel === 'magnetic'
+                      ? Math.max(1, Math.ceil(safeW / 35))
+                      : Math.max(1, Math.ceil(safeW / 15)))
+                )
+              );
+              const isMag = activePvcStripModel === 'magnetic';
+              const tintHex =
+                stripTint === 'cool_blue'
+                  ? '#B9E2F5'
+                  : stripTint === 'amber'
+                  ? '#F4D19B'
+                  : '#EDF6F9';
+              const tintOpacity =
+                stripTint === 'amber' ? 0.34 : stripTint === 'cool_blue' ? 0.3 : 0.25;
+
+              const railH = isMag ? 9 : pvcStripIncludeCoverPlate ? 16 : 9;
+              const stripTopY = doorY + (isMag ? 8 : pvcStripIncludeCoverPlate ? 12 : 8);
+              const stripH = floorY - stripTopY - 1;
+              const midIdx = (strips - 1) / 2;
+
+              return (
+                <>
+                  <defs>
+                    <linearGradient id="crWallGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#E6EAEE" />
+                      <stop offset="100%" stopColor="#CFD6DF" />
+                    </linearGradient>
+                    <linearGradient id="crInteriorGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={coldRoomOn ? '#D5EBF5' : '#DFE5EB'} />
+                      <stop offset="65%" stopColor={coldRoomOn ? '#B6D9EA' : '#C7D0DA'} />
+                      <stop offset="100%" stopColor={coldRoomOn ? '#96C5DC' : '#B2BDC9'} />
+                    </linearGradient>
+                    <linearGradient id="crFloorGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#9DA7B2" />
+                      <stop offset="100%" stopColor="#7C8794" />
+                    </linearGradient>
+                    <linearGradient id="crSteelGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#F1F5F9" />
+                      <stop offset="45%" stopColor="#CBD5E1" />
+                      <stop offset="100%" stopColor="#64748B" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Insulated Cold-Room Exterior Sandwich Panels */}
+                  <rect x="0" y="0" width={canvasW} height={floorY} fill="url(#crWallGrad)" />
+                  {[48, 96, 324, 372].map((sx, idx) => (
+                    <line
+                      key={`cr-seam-${idx}`}
+                      x1={sx}
+                      y1="0"
+                      x2={sx}
+                      y2={floorY}
+                      stroke="#B8C2CC"
+                      strokeWidth="0.9"
+                    />
+                  ))}
+
+                  {/* Industrial Epoxy Floor */}
+                  <rect x="0" y={floorY} width={canvasW} height={canvasH - floorY} fill="url(#crFloorGrad)" />
+                  {/* Subtle safety threshold line */}
+                  <line x1={doorX - 18} y1={floorY + 3} x2={doorX + doorW + 18} y2={floorY + 3} stroke="#EAB308" strokeWidth="2.2" strokeOpacity="0.82" />
+
+                  {/* Cold-Room Interior visible through PVC strips */}
+                  <rect x={doorX} y={doorY} width={doorW} height={doorH} fill="url(#crInteriorGrad)" />
+                  {/* Interior shelving rack silhouette & stacked boxes */}
+                  <g opacity="0.46">
+                    <line x1={doorX + doorW * 0.14} y1={doorY + 26} x2={doorX + doorW * 0.14} y2={floorY - 4} stroke="#475569" strokeWidth="2" />
+                    <line x1={doorX + doorW * 0.44} y1={doorY + 26} x2={doorX + doorW * 0.44} y2={floorY - 4} stroke="#475569" strokeWidth="2" />
+                    <line x1={doorX + doorW * 0.72} y1={doorY + 26} x2={doorX + doorW * 0.72} y2={floorY - 4} stroke="#475569" strokeWidth="1.8" />
+                    {[0.36, 0.56, 0.76].map((r, rIdx) => (
+                      <line
+                        key={`sh-r-${rIdx}`}
+                        x1={doorX + doorW * 0.1}
+                        y1={doorY + doorH * r}
+                        x2={doorX + doorW * 0.88}
+                        y2={doorY + doorH * r}
+                        stroke="#475569"
+                        strokeWidth="1.6"
+                      />
+                    ))}
+                    <rect x={doorX + doorW * 0.18} y={doorY + doorH * 0.36 - 18} width={doorW * 0.18} height="18" fill="#8EA2B5" />
+                    <rect x={doorX + doorW * 0.48} y={doorY + doorH * 0.56 - 20} width={doorW * 0.19} height="20" fill="#7C94AB" />
+                    <rect x={doorX + doorW * 0.19} y={doorY + doorH * 0.76 - 22} width={doorW * 0.2} height="22" fill="#95ABC0" />
+                    {/* Overhead evaporator cold unit */}
+                    <rect x={doorX + doorW * 0.26} y={doorY + 12} width={doorW * 0.48} height="16" rx="2" fill="#64748B" />
+                    <circle cx={doorX + doorW * 0.38} cy={doorY + 20} r="4.5" fill="#CBD5E1" />
+                    <circle cx={doorX + doorW * 0.62} cy={doorY + 20} r="4.5" fill="#CBD5E1" />
+                  </g>
+
+                  {/* Soft chilled mist contained inside doorway */}
+                  {coldRoomOn && (
+                    <g>
+                      <rect
+                        x={doorX + 2}
+                        y={doorY + doorH * 0.58}
+                        width={doorW - 4}
+                        height={doorH * 0.42}
+                        fill="#E0F2FE"
+                        fillOpacity="0.24"
+                      />
+                      {/* Cold air escaping floor only when strips pushed open */}
+                      {openness > 15 && (
+                        <ellipse
+                          cx={doorX + doorW / 2}
+                          cy={floorY + 12}
+                          rx={Math.min(doorW * 0.55, 22 + openness * 0.9)}
+                          ry={Math.min(18, 4 + openness * 0.14)}
+                          fill="#BAE6FD"
+                          fillOpacity={0.28 + openFrac * 0.22}
+                        />
+                      )}
+                    </g>
+                  )}
+
+                  {/* Brushed Aluminum Cold-Room Door Frame */}
+                  <rect
+                    x={doorX - 7}
+                    y={doorY - 7}
+                    width={doorW + 14}
+                    height={doorH + 7}
+                    fill="none"
+                    stroke="#64748B"
+                    strokeWidth="7"
+                  />
+                  <rect
+                    x={doorX - 4}
+                    y={doorY - 4}
+                    width={doorW + 8}
+                    height={doorH + 4}
+                    fill="none"
+                    stroke="#CBD5E1"
+                    strokeWidth="1.6"
+                  />
+
+                  {/* Wall thermometer gauge next to cold-room door */}
+                  <g>
+                    <rect x={doorX - 36} y={doorY + 34} width="22" height="32" rx="3" fill="#1E293B" stroke="#475569" strokeWidth="1" />
+                    <text x={doorX - 25} y={doorY + 46} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fill={coldRoomOn ? '#38BDF8' : '#CBD5E1'} fontWeight="700">
+                      {coldRoomOn ? '-4°C' : '24°C'}
+                    </text>
+                    <text x={doorX - 25} y={doorY + 56} textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="4.8" fill="#94A3B8">
+                      {coldRoomOn ? 'CHILL' : 'NORM'}
+                    </text>
+                  </g>
+
+                  {/* === PVC STRIPS: Reguler (overlapping 20cm) vs Magnetic (35cm edge seal) === */}
+                  {Array.from({ length: strips }).map((_, i) => {
+                    const distFromCenter = i - midIdx;
+                    const absCenter = Math.abs(distFromCenter);
+                    // Simulate someone/trolley parting the middle strips horizontally
+                    const partStrength = Math.max(0, 1 - absCenter / Math.max(1.8, strips * 0.36));
+                    const shiftPx =
+                      openFrac * partStrength * (distFromCenter < 0 ? -1 : 1) * (doorW * 0.24);
+                    const overlapFactor = isMag ? 1.0 : 1.24;
+                    const pitch = doorW / strips;
+                    const sw = pitch * overlapFactor;
+                    const baseX = doorX + i * pitch - (sw - pitch) / 2;
+                    const sx = baseX + (openFrac > 0 ? shiftPx * 0.3 : 0);
+                    const bx = baseX + shiftPx;
+
+                    return (
+                      <g key={`pvc-strip-${i}`}>
+                        {/* Slightly splayed trapezoid simulating flexible PVC hanging / parting */}
+                        <polygon
+                          points={`${sx},${stripTopY} ${sx + sw},${stripTopY} ${bx + sw},${stripTopY + stripH} ${bx},${stripTopY + stripH}`}
+                          fill={tintHex}
+                          fillOpacity={tintOpacity}
+                          stroke={isMag ? '#475569' : '#94A3B8'}
+                          strokeWidth={isMag ? 0.4 : 0.65}
+                          strokeOpacity={isMag ? 0.45 : 0.6}
+                        />
+                        {/* Diagonal glossy plastic highlight */}
+                        <polygon
+                          points={`${sx + sw * 0.16},${stripTopY} ${sx + sw * 0.42},${stripTopY} ${bx + sw * 0.28},${stripTopY + stripH} ${bx + sw * 0.08},${stripTopY + stripH}`}
+                          fill="#FFFFFF"
+                          fillOpacity="0.34"
+                        />
+
+                        {isMag ? (
+                          <>
+                            {/* Side dark magnetic sealing edges */}
+                            <line
+                              x1={sx + 1}
+                              y1={stripTopY}
+                              x2={bx + 1}
+                              y2={stripTopY + stripH}
+                              stroke="#475569"
+                              strokeWidth="2.4"
+                            />
+                            <line
+                              x1={sx + sw - 1}
+                              y1={stripTopY}
+                              x2={bx + sw - 1}
+                              y2={stripTopY + stripH}
+                              stroke="#475569"
+                              strokeWidth="2.4"
+                            />
+                            {/* Slat Hanger Stainless Steel plate at top */}
+                            <rect
+                              x={sx + 2}
+                              y={stripTopY}
+                              width={Math.max(4, sw - 4)}
+                              height="8"
+                              rx="0.6"
+                              fill="#94A3B8"
+                              stroke="#475569"
+                              strokeWidth="0.5"
+                            />
+                            {/* Weighted Bottom Cover plate ("Welcome") */}
+                            {pvcStripIncludeBottomCover !== false && (
+                              <g>
+                                <rect
+                                  x={bx + 1}
+                                  y={stripTopY + stripH - 12}
+                                  width={Math.max(6, sw - 2)}
+                                  height="12"
+                                  rx="0.6"
+                                  fill="#8C96A4"
+                                  stroke="#475569"
+                                  strokeWidth="0.6"
+                                />
+                                {sw >= 24 && (
+                                  <text
+                                    x={bx + sw / 2}
+                                    y={stripTopY + stripH - 4}
+                                    textAnchor="middle"
+                                    fontFamily="Inter, sans-serif"
+                                    fontSize="5.4"
+                                    fontWeight="600"
+                                    fill="#E2E8F0"
+                                    letterSpacing="0.3"
+                                  >
+                                    Welcome
+                                  </text>
+                                )}
+                              </g>
+                            )}
+                          </>
+                        ) : (
+                          /* Reguler Stainless Steel Clasp 202 plate with 2 rivets */
+                          <g>
+                            <rect
+                              x={sx + 1}
+                              y={stripTopY}
+                              width={Math.max(4, sw - 2)}
+                              height="9"
+                              rx="0.5"
+                              fill="#CBD5E1"
+                              stroke="#64748B"
+                              strokeWidth="0.5"
+                            />
+                            <circle cx={sx + sw * 0.35} cy={stripTopY + 4.5} r="1" fill="#475569" />
+                            <circle cx={sx + sw * 0.65} cy={stripTopY + 4.5} r="1" fill="#475569" />
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* Top Track / Head Rail Stainless Steel + Optional Cover Plate */}
+                  <rect
+                    x={doorX - 3}
+                    y={doorY - 2}
+                    width={doorW + 6}
+                    height={railH}
+                    rx="1"
+                    fill="url(#crSteelGrad)"
+                    stroke="#475569"
+                    strokeWidth="0.7"
+                  />
+                  {!isMag && pvcStripIncludeCoverPlate && (
+                    <line
+                      x1={doorX - 2}
+                      y1={doorY + railH - 4}
+                      x2={doorX + doorW + 2}
+                      y2={doorY + railH - 4}
+                      stroke="#64748B"
+                      strokeWidth="0.7"
+                    />
+                  )}
+
+                  {/* Status badge on floor */}
+                  <g>
+                    <rect
+                      x="10"
+                      y={canvasH - 26}
+                      width={coldRoomOn ? 148 : 112}
+                      height="18"
+                      rx="4"
+                      fill="#141921"
+                      fillOpacity="0.78"
+                    />
+                    <text
+                      x="18"
+                      y={canvasH - 13.5}
+                      fontFamily="Inter, sans-serif"
+                      fontSize="9.5"
+                      fontWeight="500"
+                      fill="#F8FAFC"
+                    >
+                      {coldRoomOn
+                        ? openness <= 15
+                          ? 'Suhu dingin terjaga rapat'
+                          : 'Tirai tersingkap · suhu keluar'
+                        : 'Mode normal · tanpa pendingin'}
+                    </text>
+                  </g>
+
+                  {/* Architectural Dimension Callouts */}
+                  <g fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#1E293B">
+                    <line x1={doorX} y1="18" x2={doorX + doorW} y2="18" stroke="#475569" strokeWidth="1" />
+                    <line x1={doorX} y1="13" x2={doorX} y2="23" stroke="#475569" strokeWidth="1" />
+                    <line x1={doorX + doorW} y1="13" x2={doorX + doorW} y2="23" stroke="#475569" strokeWidth="1" />
+                    <text x={doorX + doorW / 2} y="13" textAnchor="middle" fontWeight="600">
+                      L {safeW} cm
+                    </text>
+
+                    <line x1={doorX + doorW + 20} y1={doorY} x2={doorX + doorW + 20} y2={floorY} stroke="#475569" strokeWidth="1" />
+                    <line x1={doorX + doorW + 15} y1={doorY} x2={doorX + doorW + 25} y2={doorY} stroke="#475569" strokeWidth="1" />
+                    <line x1={doorX + doorW + 15} y1={floorY} x2={doorX + doorW + 25} y2={floorY} stroke="#475569" strokeWidth="1" />
+                    <text x={doorX + doorW + 27} y={doorY + doorH / 2 + 3} textAnchor="start" fontWeight="600">
+                      T {safeH}
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+        ) : isMonsoon || isRollerOutdoor ? (
+          /* Dedicated Outdoor Terrace / Patio Scene (Monsoon Clear PVC & Roller Outdoor Serge Ferrari) */
+          <svg
+            viewBox={`0 0 ${canvasW} ${canvasH}`}
+            className="w-full h-auto block"
+            style={{ filter: `brightness(${wallAmbient})` }}
+            role="img"
+            aria-label={
+              isRollerOutdoor
+                ? `Simulasi Roller Blinds Outdoor Serge Ferrari pada teras ${safeW} kali ${safeH} cm`
+                : `Simulasi outdoor Monsoon Blinds Model ${
+                    activeMonsoonModel === 'roman' ? 'Roman' : 'Roller'
+                  } pada teras ${safeW} kali ${safeH} cm`
+            }
+          >
+            {(() => {
+              const isOutdoorRoller = Boolean(isRollerOutdoor);
+              const effectiveModel: MonsoonVisualModel = isOutdoorRoller
+                ? 'roller'
+                : activeMonsoonModel;
               const isRain = weatherMode === 'hujan';
               const outdoorSky =
                 lightMode === 'malam'
@@ -341,7 +759,7 @@ export function WindowVisualizer({
 
               // Brochure hardware count matching width
               const lwPositions =
-                activeMonsoonModel === 'roman'
+                effectiveModel === 'roman'
                   ? safeW > 350
                     ? [0.06, 0.5, 0.94]
                     : [0.06, 0.94]
@@ -354,11 +772,11 @@ export function WindowVisualizer({
                   : [0.11, 0.89];
 
               const trimW = Math.max(5, Math.min(8, openW * 0.036));
-              const blindTopY = openY + (activeMonsoonModel === 'roller' ? 14 : 9);
-              const maxDrop = Math.max(30, openH - (activeMonsoonModel === 'roller' ? 18 : 13));
+              const blindTopY = openY + (effectiveModel === 'roller' ? 14 : 9);
+              const maxDrop = Math.max(30, openH - (effectiveModel === 'roller' ? 18 : 13));
               // At 100% open leave a compact stack (~9% Roman folds, ~2% Roller)
               const currentDrop =
-                activeMonsoonModel === 'roman'
+                effectiveModel === 'roman'
                   ? Math.max(18, maxDrop * (1 - openFrac * 0.88))
                   : Math.max(6, maxDrop * (1 - openFrac * 0.96));
               const bottomBarY = blindTopY + currentDrop;
@@ -422,6 +840,10 @@ export function WindowVisualizer({
                     <clipPath id="msPvcClip">
                       <rect x={openX + 1} y={blindTopY} width={Math.max(1, openW - 2)} height={Math.max(1, currentDrop)} />
                     </clipPath>
+                    <pattern id="sfMeshPattern" width="4" height="4" patternUnits="userSpaceOnUse">
+                      <path d="M 0 2 L 4 2 M 2 0 L 2 4" stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="0.6" />
+                      <path d="M 0 0 L 4 0 M 0 0 L 0 4" stroke="#000000" strokeOpacity="0.14" strokeWidth="0.5" />
+                    </pattern>
                   </defs>
 
                   {/* Outdoor sky & garden behind terrace */}
@@ -563,8 +985,8 @@ export function WindowVisualizer({
                     })}
                   </g>
 
-                  {/* === MONSOON BLIND BODY: Roman Model vs Roller Model === */}
-                  {activeMonsoonModel === 'roman' ? (
+                  {/* === OUTDOOR BLIND BODY: Roman Model vs Roller Model (Clear PVC / Serge Ferrari) === */}
+                  {effectiveModel === 'roman' ? (
                     <g>
                       {/* Top Siku L beam strip */}
                       <rect
@@ -758,60 +1180,98 @@ export function WindowVisualizer({
                     </g>
                   ) : (
                     <g>
-                      {/* ROLLER MODEL: continuous 0.6mm Clear PVC rolling onto exposed tube */}
-                      <rect
-                        x={openX + 1}
-                        y={blindTopY}
-                        width={openW - 2}
-                        height={currentDrop}
-                        fill="#EEF7FC"
-                        fillOpacity="0.26"
-                      />
-                      <rect
-                        x={openX + 1}
-                        y={blindTopY}
-                        width={openW - 2}
-                        height={currentDrop}
-                        fill="url(#msPvcSheen)"
-                        clipPath="url(#msPvcClip)"
-                      />
-                      {/* Glossy diagonal reflections & rain droplets */}
-                      <g clipPath="url(#msPvcClip)">
-                        <polygon
-                          points={`${openX + openW * 0.14},${blindTopY} ${openX + openW * 0.3},${blindTopY} ${openX + openW * 0.16},${bottomBarY} ${openX + openW * 0.04},${bottomBarY}`}
-                          fill="#FFFFFF"
-                          opacity="0.34"
-                        />
-                        <polygon
-                          points={`${openX + openW * 0.58},${blindTopY} ${openX + openW * 0.66},${blindTopY} ${openX + openW * 0.54},${bottomBarY} ${openX + openW * 0.47},${bottomBarY}`}
-                          fill="#FFFFFF"
-                          opacity="0.22"
-                        />
-                        {isRain &&
-                          pvcDroplets.map(([dx, dy], idx) => {
-                            const cx = openX + openW * dx;
-                            const cy = blindTopY + currentDrop * dy;
-                            return (
-                              <circle
-                                key={`ms-drop-rl-${idx}`}
-                                cx={cx}
-                                cy={cy}
-                                r={idx % 3 === 0 ? 1.7 : 1.15}
-                                fill="#FFFFFF"
-                                fillOpacity="0.72"
-                                stroke="#64748B"
-                                strokeWidth="0.3"
-                                strokeOpacity="0.35"
-                              />
-                            );
-                          })}
-                      </g>
+                      {/* ROLLER MODEL: Serge Ferrari solar-screen mesh OR Monsoon 0.6mm Clear PVC */}
+                      {isOutdoorRoller ? (
+                        <>
+                          <rect
+                            x={openX + 1}
+                            y={blindTopY}
+                            width={openW - 2}
+                            height={currentDrop}
+                            fill={baseColor}
+                            fillOpacity={product.opacityLevel === 'Blackout' ? 0.94 : 0.78}
+                          />
+                          <rect
+                            x={openX + 1}
+                            y={blindTopY}
+                            width={openW - 2}
+                            height={currentDrop}
+                            fill="url(#sfMeshPattern)"
+                            clipPath="url(#msPvcClip)"
+                          />
+                          {/* Subtle reinforced vertical side hems */}
+                          <rect x={openX + 1} y={blindTopY} width={Math.max(3, trimW * 0.65)} height={currentDrop} fill={shadeColor(baseColor, -22)} fillOpacity="0.88" />
+                          <rect x={openX + openW - 1 - Math.max(3, trimW * 0.65)} y={blindTopY} width={Math.max(3, trimW * 0.65)} height={currentDrop} fill={shadeColor(baseColor, -22)} fillOpacity="0.88" />
+                          {/* Rain sheen on Serge Ferrari mesh when raining */}
+                          {isRain && (
+                            <rect
+                              x={openX + 1}
+                              y={blindTopY}
+                              width={openW - 2}
+                              height={currentDrop}
+                              fill="url(#msPvcSheen)"
+                              fillOpacity="0.35"
+                              clipPath="url(#msPvcClip)"
+                            />
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <rect
+                            x={openX + 1}
+                            y={blindTopY}
+                            width={openW - 2}
+                            height={currentDrop}
+                            fill="#EEF7FC"
+                            fillOpacity="0.26"
+                          />
+                          <rect
+                            x={openX + 1}
+                            y={blindTopY}
+                            width={openW - 2}
+                            height={currentDrop}
+                            fill="url(#msPvcSheen)"
+                            clipPath="url(#msPvcClip)"
+                          />
+                          {/* Glossy diagonal reflections & rain droplets */}
+                          <g clipPath="url(#msPvcClip)">
+                            <polygon
+                              points={`${openX + openW * 0.14},${blindTopY} ${openX + openW * 0.3},${blindTopY} ${openX + openW * 0.16},${bottomBarY} ${openX + openW * 0.04},${bottomBarY}`}
+                              fill="#FFFFFF"
+                              opacity="0.34"
+                            />
+                            <polygon
+                              points={`${openX + openW * 0.58},${blindTopY} ${openX + openW * 0.66},${blindTopY} ${openX + openW * 0.54},${bottomBarY} ${openX + openW * 0.47},${bottomBarY}`}
+                              fill="#FFFFFF"
+                              opacity="0.22"
+                            />
+                            {isRain &&
+                              pvcDroplets.map(([dx, dy], idx) => {
+                                const cx = openX + openW * dx;
+                                const cy = blindTopY + currentDrop * dy;
+                                return (
+                                  <circle
+                                    key={`ms-drop-rl-${idx}`}
+                                    cx={cx}
+                                    cy={cy}
+                                    r={idx % 3 === 0 ? 1.7 : 1.15}
+                                    fill="#FFFFFF"
+                                    fillOpacity="0.72"
+                                    stroke="#64748B"
+                                    strokeWidth="0.3"
+                                    strokeOpacity="0.35"
+                                  />
+                                );
+                              })}
+                          </g>
 
-                      {/* Side Dickson acrylic trims */}
-                      <rect x={openX + 1} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
-                      <rect x={openX + openW - 1 - trimW} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
-                      <line x1={openX + 1 + trimW} y1={blindTopY} x2={openX + 1 + trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
-                      <line x1={openX + openW - 1 - trimW} y1={blindTopY} x2={openX + openW - 1 - trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+                          {/* Side Dickson acrylic trims */}
+                          <rect x={openX + 1} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
+                          <rect x={openX + openW - 1 - trimW} y={blindTopY} width={trimW} height={currentDrop} fill={baseColor} fillOpacity="0.92" />
+                          <line x1={openX + 1 + trimW} y1={blindTopY} x2={openX + 1 + trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+                          <line x1={openX + openW - 1 - trimW} y1={blindTopY} x2={openX + openW - 1 - trimW} y2={bottomBarY} stroke={trimDark} strokeWidth="0.6" strokeOpacity="0.5" />
+                        </>
+                      )}
 
                       {/* Bottom heavy weight bar + side stainless eye-rings clamped to guide wire */}
                       <rect
@@ -845,39 +1305,81 @@ export function WindowVisualizer({
                         />
                       ))}
 
-                      {/* Exposed heavy-duty Roller Tube + wrapped PVC thickness */}
+                      {/* Exposed heavy-duty Roller Tube + wrapped fabric thickness */}
                       <rect
                         x={openX - 2}
                         y={openY + 1}
                         width={openW + 4}
                         height={11 + openFrac * 3.5}
                         rx="5.5"
-                        fill="url(#msTubeGrad)"
+                        fill={isOutdoorRoller ? shadeColor(baseColor, -10) : 'url(#msTubeGrad)'}
                         stroke="#475569"
                         strokeWidth="0.7"
                       />
-                      {/* End mounting brackets + Chain XL / Hand Crank gear */}
+                      {/* End mounting brackets + operation hardware */}
                       <rect x={openX - 4} y={openY} width="6" height="14" rx="1" fill="#334155" />
                       <rect x={openX + openW - 2} y={openY} width="6" height="14" rx="1" fill="#334155" />
-                      {/* Beaded Chain XL loop on right side */}
-                      <line
-                        x1={openX + openW + 2}
-                        y1={openY + 12}
-                        x2={openX + openW + 2}
-                        y2={Math.min(deckTopY - 30, openY + openH * 0.6)}
-                        stroke="#CBD5E1"
-                        strokeWidth="1.8"
-                        strokeDasharray="2 2"
-                      />
-                      <line
-                        x1={openX + openW + 5}
-                        y1={openY + 12}
-                        x2={openX + openW + 5}
-                        y2={Math.min(deckTopY - 30, openY + openH * 0.6)}
-                        stroke="#94A3B8"
-                        strokeWidth="1.6"
-                        strokeDasharray="2 2"
-                      />
+                      {isOutdoorRoller && activeOutdoorOp === 'manual_crank' ? (
+                        <g>
+                          {/* Hand Crank Control Unit gearbox */}
+                          <rect x={openX + openW - 1} y={openY + 1} width="9" height="15" rx="2" fill="#E2E8F0" stroke="#475569" strokeWidth="0.8" />
+                          <circle cx={openX + openW + 3.5} cy={openY + 8.5} r="2.8" fill="#94A3B8" stroke="#334155" strokeWidth="0.6" />
+                          {/* Eye hook + hanging stainless Hand Crank stick */}
+                          <line x1={openX + openW + 3.5} y1={openY + 16} x2={openX + openW + 3.5} y2={Math.min(deckTopY - 34, openY + openH * 0.56)} stroke="#CBD5E1" strokeWidth="2.4" strokeLinecap="round" />
+                          <line x1={openX + openW + 3.5} y1={openY + 16} x2={openX + openW + 3.5} y2={Math.min(deckTopY - 34, openY + openH * 0.56)} stroke="#64748B" strokeWidth="0.8" />
+                          {/* Crank handle L-bend */}
+                          <path
+                            d={`M ${openX + openW + 3.5} ${Math.min(deckTopY - 34, openY + openH * 0.56)} L ${openX + openW + 10} ${Math.min(deckTopY - 28, openY + openH * 0.56 + 6)} L ${openX + openW + 10} ${Math.min(deckTopY - 12, openY + openH * 0.56 + 22)}`}
+                            fill="none"
+                            stroke="#94A3B8"
+                            strokeWidth="2.3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </g>
+                      ) : isOutdoorRoller && activeOutdoorOp === 'motorized' ? (
+                        <g>
+                          {/* Tubular Motor cap & subtle power lead into roof beam */}
+                          <rect x={openX + openW + 1} y={openY + 2} width="8" height="12" rx="1.5" fill="#1E293B" stroke="#0F172A" strokeWidth="0.7" />
+                          <circle cx={openX + openW + 5} cy={openY + 8} r="1.6" fill="#22C55E" />
+                          <path
+                            d={`M ${openX + openW + 5} ${openY + 2} Q ${openX + openW + 9} ${openY - 4} ${openX + openW + 14} ${openY - 4}`}
+                            fill="none"
+                            stroke="#1E293B"
+                            strokeWidth="1.4"
+                          />
+                          {/* Compact wall/handheld Remote Control icon on right facade */}
+                          <g transform={`translate(${Math.min(canvasW - 30, openX + openW + 8)}, ${Math.max(openY + 46, deckTopY - 82)})`}>
+                            <rect x="0" y="0" width="16" height="32" rx="3" fill="#F8FAFC" stroke="#334155" strokeWidth="1" />
+                            <rect x="3" y="4" width="10" height="4" rx="1" fill="#1E5C53" fillOpacity="0.85" />
+                            <polygon points="8,12 5,16 11,16" fill="#334155" />
+                            <rect x="5" y="18" width="6" height="2.4" rx="0.6" fill="#64748B" />
+                            <polygon points="8,27 5,23 11,23" fill="#334155" />
+                          </g>
+                        </g>
+                      ) : (
+                        <>
+                          {/* Beaded Chain XL loop on right side */}
+                          <line
+                            x1={openX + openW + 2}
+                            y1={openY + 12}
+                            x2={openX + openW + 2}
+                            y2={Math.min(deckTopY - 30, openY + openH * 0.6)}
+                            stroke="#CBD5E1"
+                            strokeWidth="1.8"
+                            strokeDasharray="2 2"
+                          />
+                          <line
+                            x1={openX + openW + 5}
+                            y1={openY + 12}
+                            x2={openX + openW + 5}
+                            y2={Math.min(deckTopY - 30, openY + openH * 0.6)}
+                            stroke="#94A3B8"
+                            strokeWidth="1.6"
+                            strokeDasharray="2 2"
+                          />
+                        </>
+                      )}
                     </g>
                   )}
 
@@ -1790,23 +2292,23 @@ export function WindowVisualizer({
 
       {/* Controls footer: fabric color, wall swatches & openness */}
       <div className="px-4 py-3 border-t border-[#E2E5EC] bg-[#FAFBFC] space-y-3">
-        {/* Model & Cuaca Outdoor (khusus Monsoon Blinds) */}
-        {isMonsoon && (
-          <div className="pb-2.5 border-b border-[#E2E5EC] space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Controls khusus PVC Strip Curtain */}
+        {isPvcStrip ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E5EC]">
               <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
                 {(
                   [
-                    { id: 'roman', label: 'Model Roman' },
-                    { id: 'roller', label: 'Model Roller' },
-                  ] as { id: MonsoonVisualModel; label: string }[]
+                    { id: 'reguler', label: 'Reguler (20 cm)' },
+                    { id: 'magnetic', label: 'Magnetic (35 cm)' },
+                  ] as { id: 'reguler' | 'magnetic'; label: string }[]
                 ).map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setMonsoonModel(opt.id)}
+                    onClick={() => setPvcStripModel(opt.id)}
                     className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
-                      activeMonsoonModel === opt.id
+                      activePvcStripModel === opt.id
                         ? 'bg-white text-[#141921] shadow-xs'
                         : 'text-[#525B6B] hover:text-[#141921]'
                     }`}
@@ -1815,6 +2317,130 @@ export function WindowVisualizer({
                   </button>
                 ))}
               </div>
+
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {[
+                  { val: true, label: 'Ruang Pendingin' },
+                  { val: false, label: 'Normal' },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setColdRoomOn(opt.val)}
+                    className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      coldRoomOn === opt.val
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div>
+                <span className="block text-[11px] font-medium text-[#525B6B] mb-1.5">
+                  Tipe Warna Strip PVC
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'clear', label: 'Clear', swatch: '#E2EFF5' },
+                      { id: 'cool_blue', label: 'Biru Dingin', swatch: '#99D5F0' },
+                      { id: 'amber', label: 'Amber', swatch: '#F0BE73' },
+                    ] as { id: PvcStripTint; label: string; swatch: string }[]
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setStripTint(t.id)}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded border transition-colors ${
+                        stripTint === t.id
+                          ? 'bg-white border-[#1E5C53] text-[#141921]'
+                          : 'bg-white/70 border-[#D4D8E1] text-[#525B6B]'
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/15"
+                        style={{ backgroundColor: t.swatch }}
+                      />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-medium text-[#525B6B] mb-1">
+                  <span>Simulasi Lewat / Singkap Tirai</span>
+                  <span className="font-mono tabular-nums text-[#141921]">{openness}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={openness}
+                  onChange={(e) => setOpenness(Number(e.target.value))}
+                  className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                  aria-label="Persentase tirai PVC strip tersingkap"
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+        <>
+        {/* Model & Cuaca Outdoor (khusus Monsoon Blinds & Roller Outdoor) */}
+        {(isMonsoon || isRollerOutdoor) && (
+          <div className="pb-2.5 border-b border-[#E2E5EC] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {isRollerOutdoor ? (
+                <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                  {(
+                    [
+                      { id: 'manual_crank', label: 'Manual (Hand Crank)' },
+                      { id: 'motorized', label: 'Motorized (Remote)' },
+                    ] as { id: 'manual_crank' | 'motorized'; label: string }[]
+                  ).map((op) => (
+                    <button
+                      key={op.id}
+                      type="button"
+                      onClick={() => setOutdoorOp(op.id)}
+                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                        activeOutdoorOp === op.id
+                          ? 'bg-white text-[#141921] shadow-xs'
+                          : 'text-[#525B6B] hover:text-[#141921]'
+                      }`}
+                    >
+                      {op.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                  {(
+                    [
+                      { id: 'roman', label: 'Model Roman' },
+                      { id: 'roller', label: 'Model Roller' },
+                    ] as { id: MonsoonVisualModel; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setMonsoonModel(opt.id)}
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                        activeMonsoonModel === opt.id
+                          ? 'bg-white text-[#141921] shadow-xs'
+                          : 'text-[#525B6B] hover:text-[#141921]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
                 {(
@@ -1839,7 +2465,11 @@ export function WindowVisualizer({
               </div>
             </div>
             <p className="text-[11px] text-[#525B6B]">
-              {activeMonsoonModel === 'roman'
+              {isRollerOutdoor
+                ? activeOutdoorOp === 'motorized'
+                  ? 'Motorized System: kain mesh Serge Ferrari dengan motor tubular, receiver & remote control + kawat sling penahan angin.'
+                  : 'Manual Hand Crank: kain mesh Serge Ferrari dengan Control Unit & tongkat engkol (Hal. 3) + kawat sling penahan angin.'
+                : activeMonsoonModel === 'roman'
                 ? 'PVC Clear lipat horizontal dengan Backing Bar (BR), Pully (P), Ring U/W/D & kawat sling (LW) penahan angin.'
                 : 'PVC Clear 0,6mm gulung pada Tube dengan Chain/Crank & kawat sling samping penahan angin.'}
             </p>
@@ -1934,7 +2564,9 @@ export function WindowVisualizer({
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="text-[11px] font-medium text-[#525B6B]">
-              {isMonsoon
+              {isRollerOutdoor
+                ? 'Warna Kain Serge Ferrari'
+                : isMonsoon
                 ? 'Warna Lis Dickson (Anti-UV)'
                 : isVenetian && venetianColorCount > 1
                 ? `Warna Slat #${safeActiveSlotIdx + 1}`
@@ -1996,7 +2628,7 @@ export function WindowVisualizer({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
             <div>
               <span className="block text-[11px] font-medium text-[#525B6B] mb-1.5">
-                {isMonsoon ? 'Warna Tiang / Fasad Luar' : 'Warna Dinding Ruangan'}
+                {isMonsoon || isRollerOutdoor ? 'Warna Tiang / Fasad Luar' : 'Warna Dinding Ruangan'}
               </span>
               <div className="flex items-center gap-2">
                 {WALL_PRESETS.map((wall) => (
@@ -2020,7 +2652,9 @@ export function WindowVisualizer({
             <div>
               <div className="flex items-center justify-between text-[11px] font-medium text-[#525B6B] mb-1">
                 <span>
-                  {isMonsoon
+                  {isRollerOutdoor
+                    ? 'Gulung Naik (Roller Outdoor)'
+                    : isMonsoon
                     ? activeMonsoonModel === 'roman'
                       ? 'Tarik Naik (Lipat Roman)'
                       : 'Gulung Naik (Roller)'
@@ -2144,6 +2778,8 @@ export function WindowVisualizer({
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

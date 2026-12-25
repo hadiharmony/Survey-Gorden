@@ -65,10 +65,17 @@ export function VenetianMatrixView({ settings, onPickVariant }: VenetianMatrixVi
     return adjusted;
   };
 
-  const computeStaticPrice = (raw: number, isNetto = false) => {
+  const computeStaticPrice = (raw: number, isNetto = false, isMotorized = false) => {
     if (isNetto) return raw;
     if (priceMode === 'modal') return applyDiscount(raw, settings.rollerDealerDiscountPct);
-    if (priceMode === 'jual') return applyDiscount(raw, settings.rollerClientDiscountPct);
+    if (priceMode === 'jual') {
+      return applyDiscount(
+        raw,
+        isMotorized
+          ? settings.rollerMotorizedClientDiscountPct
+          : settings.rollerClientDiscountPct
+      );
+    }
     return raw;
   };
 
@@ -232,25 +239,29 @@ export function VenetianMatrixView({ settings, onPickVariant }: VenetianMatrixVi
             <h3 className="text-sm font-semibold text-[#141921]">
               Motorized System for Venetian Blinds
             </h3>
-            <span className="text-[11px] text-[#525B6B] whitespace-nowrap">Fullset NOVO</span>
+            <span className="text-[11px] text-[#525B6B] whitespace-nowrap">
+              {priceMode === 'jual' && settings.rollerMotorizedClientDiscountPct > 0
+                ? `Fullset NOVO (-${settings.rollerMotorizedClientDiscountPct}%)`
+                : 'Fullset NOVO'}
+            </span>
           </div>
           <div className="divide-y divide-[#EEF0F4] text-xs">
             <div className="py-2 flex items-center justify-between gap-3">
               <span className="text-[#334155]">Box 50mm Motorized</span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
-                {formatRupiah(computeStaticPrice(VENETIAN_ADDONS.box50MotorizedPerMeter))}/m¹
+                {formatRupiah(computeStaticPrice(VENETIAN_ADDONS.box50MotorizedPerMeter, false, true))}/m¹
               </span>
             </div>
             <div className="py-2 flex items-center justify-between gap-3">
               <span className="text-[#334155]">Motor NOVO K 35-TP 6/28 WT (Motor, Receiver, Remote)</span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
-                {formatRupiah(computeStaticPrice(VENETIAN_ADDONS.motorNovoWt))}/unit
+                {formatRupiah(computeStaticPrice(VENETIAN_ADDONS.motorNovoWt, false, true))}/unit
               </span>
             </div>
             <div className="py-2 flex items-center justify-between gap-3">
               <span className="text-[#334155]">Motor NOVO K 35-TP 6/28 TUYA (Motor, Receiver, Remote)</span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
-                {formatRupiah(computeStaticPrice(VENETIAN_ADDONS.motorNovoTuya))}/unit
+                {formatRupiah(computeStaticPrice(VENETIAN_ADDONS.motorNovoTuya, false, true))}/unit
               </span>
             </div>
           </div>

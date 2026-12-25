@@ -38,7 +38,8 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
     },
   },
   rollerDealerDiscountPct: 30,
-  rollerClientDiscountPct: 0,
+  rollerClientDiscountPct: 30,
+  rollerMotorizedClientDiscountPct: 20,
   rollerInstallRatePerM2: 11000,
   rollerInstallMinM2: 15,
 };
@@ -236,7 +237,7 @@ export function createSeedState(): AppDataState {
   ];
 
   return {
-    version: 1,
+    version: 2,
     catalog: SEED_CATALOG,
     projects: sampleProjects,
     settings: DEFAULT_SETTINGS,

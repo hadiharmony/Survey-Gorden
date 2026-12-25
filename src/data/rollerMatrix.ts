@@ -1,4 +1,9 @@
-import { RollerMatrixRow, RollerSystemId, RollerSystemSpec } from '../types/gorden';
+import {
+  RollerMatrixRow,
+  RollerOutdoorMotorOption,
+  RollerSystemId,
+  RollerSystemSpec,
+} from '../types/gorden';
 
 export const SHARPPOINT_SYSTEMS: RollerSystemSpec[] = [
   {
@@ -691,3 +696,50 @@ export function getRollerSystem(id: RollerSystemId): RollerSystemSpec {
     SHARPPOINT_SYSTEMS[0]
   );
 }
+
+export const OUTDOOR_ROLLER_SYSTEM_IDS: RollerSystemId[] = [
+  'jumbo',
+  'windproof',
+  'xl_pro',
+  'chain_hd_xl',
+  'cover_box',
+  'fabric_only',
+];
+
+export function isSergeFerrariRow(row: RollerMatrixRow): boolean {
+  return (
+    row.series === 'OUTDOOR - UV Protect Screen' ||
+    row.series === 'Luxury Line - Serge Ferrari' ||
+    row.label.toLowerCase().includes('ferrari')
+  );
+}
+
+export function getOutdoorRollerRows(includeSemiOutdoor = false): RollerMatrixRow[] {
+  return SHARPPOINT_ROLLER_MATRIX.filter((r) => {
+    if (isSergeFerrariRow(r)) return true;
+    if (includeSemiOutdoor && r.series === 'OUTDOOR - Semi Outdoor') return true;
+    return false;
+  });
+}
+
+export const ROLLER_OUTDOOR_MOTOR_INSTALL_NETTO = 250000;
+
+export const ROLLER_OUTDOOR_MOTOR_OPTIONS: {
+  id: RollerOutdoorMotorOption;
+  label: string;
+  note: string;
+  pricePerUnit: number;
+}[] = [
+  {
+    id: 'novo_wt',
+    label: 'NOVO K 35-TP 6/28 WT',
+    note: 'Fullset: Motor, Receiver & Remote Control',
+    pricePerUnit: 3500000,
+  },
+  {
+    id: 'novo_tuya',
+    label: 'NOVO K 35-TP 6/28 TUYA',
+    note: 'Fullset: Motor, Receiver, Remote & Smart App',
+    pricePerUnit: 2800000,
+  },
+];

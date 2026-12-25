@@ -142,6 +142,9 @@ export interface RollerMatrixRow {
   prices: Record<RollerSystemId, number>;
 }
 
+export type RollerOutdoorOperation = 'manual_crank' | 'motorized';
+export type RollerOutdoorMotorOption = 'novo_wt' | 'novo_tuya';
+
 /* ---------- SharpPoint Vertical Matrix ---------- */
 export type VerticalSystemId = 'box_og' | 'box_op' | 'fabric_only';
 export type VerticalSlatSize = '127mm' | '90mm';
@@ -274,6 +277,10 @@ export type MonsoonBottomGuideId =
   | 'end_cup_ss'
   | 'ss_pipe_guide';
 
+/* ---------- SharpPoint PVC Strip Curtain (Cold Room / Door) ---------- */
+export type PvcStripModel = 'reguler' | 'magnetic';
+export type PvcStripOverlapId = 'overlap_25' | 'overlap_50' | 'none';
+
 export interface MonsoonGridColumn {
   id: MonsoonBackingColId;
   label: string;
@@ -347,6 +354,10 @@ export interface WindowItem {
   includeInstall: boolean;
   // Roller Matrix metadata
   useRollerMatrix?: boolean;
+  isRollerOutdoor?: boolean;
+  rollerOutdoorOperation?: RollerOutdoorOperation;
+  rollerOutdoorMotorOption?: RollerOutdoorMotorOption;
+  rollerOutdoorIncludeMotorInstall?: boolean;
   rollerRowId?: string;
   rollerSystemId?: RollerSystemId;
   rollerFabricCode?: string;
@@ -395,6 +406,13 @@ export interface WindowItem {
   monsoonIncludeBracketIdler?: boolean;
   monsoonIncludeCarabiner?: boolean;
   monsoonBottomGuideId?: MonsoonBottomGuideId;
+  // PVC Strip Curtain metadata
+  usePvcStripMatrix?: boolean;
+  pvcStripModel?: PvcStripModel;
+  pvcStripOverlap?: PvcStripOverlapId;
+  pvcStripIncludeCoverPlate?: boolean;
+  pvcStripIncludeBottomCover?: boolean;
+  pvcStripIncludeAssembly?: boolean;
   notes: string;
   calc: CalculationResult;
 }
@@ -445,6 +463,7 @@ export interface BusinessSettings {
   railPrices: Record<RailType, RailPriceSpec>;
   rollerDealerDiscountPct: number;
   rollerClientDiscountPct: number;
+  rollerMotorizedClientDiscountPct: number;
   rollerInstallRatePerM2: number;
   rollerInstallMinM2: number;
 }

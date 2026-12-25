@@ -11,16 +11,29 @@ export function loadAppData(): AppDataState {
     if (!parsed || !Array.isArray(parsed.catalog) || !Array.isArray(parsed.projects)) {
       return createSeedState();
     }
+    const prevVersion = parsed.version || 1;
+    const prevSettings = parsed.settings || ({} as Partial<AppDataState['settings']>);
+    const migratedClientDiscount =
+      prevVersion < 2 &&
+      (prevSettings.rollerClientDiscountPct === undefined ||
+        prevSettings.rollerClientDiscountPct === 0)
+        ? DEFAULT_SETTINGS.rollerClientDiscountPct
+        : prevSettings.rollerClientDiscountPct ?? DEFAULT_SETTINGS.rollerClientDiscountPct;
+    const migratedMotorClientDiscount =
+      prevSettings.rollerMotorizedClientDiscountPct ??
+      DEFAULT_SETTINGS.rollerMotorizedClientDiscountPct;
     return {
-      version: parsed.version || 1,
+      version: Math.max(prevVersion, 2),
       catalog: parsed.catalog.length > 0 ? parsed.catalog : createSeedState().catalog,
       projects: parsed.projects,
       settings: {
         ...DEFAULT_SETTINGS,
-        ...(parsed.settings || {}),
+        ...prevSettings,
+        rollerClientDiscountPct: migratedClientDiscount,
+        rollerMotorizedClientDiscountPct: migratedMotorClientDiscount,
         railPrices: {
           ...DEFAULT_SETTINGS.railPrices,
-          ...(parsed.settings?.railPrices || {}),
+          ...(prevSettings.railPrices || {}),
         },
       },
     };

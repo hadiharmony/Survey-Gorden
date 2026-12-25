@@ -68,6 +68,19 @@ export function VerticalMatrixView({ settings, onPickCell }: VerticalMatrixViewP
     return base;
   };
 
+  const computeAddonPrice = (raw: number, isMotorized = false) => {
+    if (priceMode === 'modal') return applyDiscount(raw, settings.rollerDealerDiscountPct);
+    if (priceMode === 'jual') {
+      return applyDiscount(
+        raw,
+        isMotorized
+          ? settings.rollerMotorizedClientDiscountPct
+          : settings.rollerClientDiscountPct
+      );
+    }
+    return raw;
+  };
+
   return (
     <div className="space-y-4">
       {/* Toolbar: Search + Price Mode + Slat width */}
@@ -221,47 +234,54 @@ export function VerticalMatrixView({ settings, onPickCell }: VerticalMatrixViewP
       {/* Add-ons, Motorized & Spare Parts Reference */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-white border border-[#E2E5EC] rounded-lg p-4 text-xs space-y-2">
-          <div className="font-semibold text-[#141921]">Motorized &amp; Opsi Tambahan</div>
+          <div className="font-semibold text-[#141921]">
+            Motorized &amp; Opsi Tambahan
+            {priceMode === 'jual' && settings.rollerMotorizedClientDiscountPct > 0 && (
+              <span className="ml-1.5 text-[11px] font-normal text-[#525B6B]">
+                (Motorized -{settings.rollerMotorizedClientDiscountPct}%)
+              </span>
+            )}
+          </div>
           <div className="flex justify-between border-b border-[#EEF0F4] pb-1.5">
             <span className="text-[#525B6B]">Wand Control System</span>
             <span className="font-mono tabular-nums font-medium">
-              +{formatRupiah(VERTICAL_ADDONS.wandControlPerSet)} / set
+              +{formatRupiah(computeAddonPrice(VERTICAL_ADDONS.wandControlPerSet))} / set
             </span>
           </div>
           <div className="flex justify-between border-b border-[#EEF0F4] pb-1.5">
             <span className="text-[#525B6B]">Posisi Bidang Miring (spacer 90mm)</span>
             <span className="font-mono tabular-nums font-medium">
-              +{formatRupiah(VERTICAL_ADDONS.slopedPerMeterWidth)} / m¹
+              +{formatRupiah(computeAddonPrice(VERTICAL_ADDONS.slopedPerMeterWidth))} / m¹
             </span>
           </div>
           <div className="flex justify-between border-b border-[#EEF0F4] pb-1.5">
             <span className="text-[#525B6B]">Rel Lengkung (wajib 90mm)</span>
             <span className="font-mono tabular-nums font-medium">
-              +{formatRupiah(VERTICAL_ADDONS.curvedTrackPerMeterWidth)} / m¹
+              +{formatRupiah(computeAddonPrice(VERTICAL_ADDONS.curvedTrackPerMeterWidth))} / m¹
             </span>
           </div>
           <div className="flex justify-between border-b border-[#EEF0F4] pb-1.5">
             <span className="text-[#525B6B]">Vertical Motorized Track</span>
             <span className="font-mono tabular-nums font-medium">
-              {formatRupiah(VERTICAL_ADDONS.motorizedTrackPerMeter)} / m
+              {formatRupiah(computeAddonPrice(VERTICAL_ADDONS.motorizedTrackPerMeter, true))} / m
             </span>
           </div>
           <div className="flex justify-between border-b border-[#EEF0F4] pb-1.5">
             <span className="text-[#525B6B]">Motor Novo Q1-3E RTS + TUYA</span>
             <span className="font-mono tabular-nums font-medium">
-              {formatRupiah(VERTICAL_ADDONS.motorNovoTuya)} / unit
+              {formatRupiah(computeAddonPrice(VERTICAL_ADDONS.motorNovoTuya, true))} / unit
             </span>
           </div>
           <div className="flex justify-between border-b border-[#EEF0F4] pb-1.5">
             <span className="text-[#525B6B]">Motor Novo Q1-3E RTS</span>
             <span className="font-mono tabular-nums font-medium">
-              {formatRupiah(VERTICAL_ADDONS.motorNovoRts)} / unit
+              {formatRupiah(computeAddonPrice(VERTICAL_ADDONS.motorNovoRts, true))} / unit
             </span>
           </div>
           <div className="flex justify-between">
             <span className="text-[#525B6B]">Motor Novo Remote A13 - 6 Ch</span>
             <span className="font-mono tabular-nums font-medium">
-              {formatRupiah(VERTICAL_ADDONS.remoteA13)} / pcs
+              {formatRupiah(computeAddonPrice(VERTICAL_ADDONS.remoteA13, true))} / pcs
             </span>
           </div>
         </div>

@@ -6,6 +6,8 @@ import {
   ProjectOrder,
   RailType,
   RollerMatrixRow,
+  RollerOutdoorMotorOption,
+  RollerOutdoorOperation,
   RollerSystemId,
   STATUS_META,
   VenetianColorCombo,
@@ -26,11 +28,16 @@ import {
   MonsoonMode,
   MonsoonTubeId,
   MonsoonWireId,
+  PvcStripModel,
+  PvcStripOverlapId,
 } from '../types/gorden';
 import {
+  ROLLER_OUTDOOR_MOTOR_INSTALL_NETTO,
+  ROLLER_OUTDOOR_MOTOR_OPTIONS,
   SHARPPOINT_SYSTEMS,
   applyDiscount,
   getRollerSystem,
+  isSergeFerrariRow,
 } from '../data/rollerMatrix';
 import { VERTICAL_ADDONS, getVerticalSystem } from '../data/verticalMatrix';
 import { VENETIAN_ADDONS, getVenetianGroup } from '../data/venetianMatrix';
@@ -46,6 +53,10 @@ import {
   getMonsoonWireLineCount,
   matchMonsoonGridCell,
 } from '../data/monsoonMatrix';
+import {
+  PVC_STRIP_PRICES,
+  computePvcStripCount,
+} from '../data/pvcStripMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -418,6 +429,196 @@ export function calculateSharpPointRoller(input: {
   });
 }
 
+export function calculateSharpPointRollerOutdoor(input: {
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  row: RollerMatrixRow;
+  systemId: RollerSystemId;
+  fabricCode?: string;
+  operation: RollerOutdoorOperation;
+  motorOption: RollerOutdoorMotorOption;
+  includeMotorInstall: boolean;
+  tubeId: MonsoonTubeId;
+  includeHandCrankUnit: boolean;
+  handCrankStick: MonsoonHandCrankStickId;
+  wireId: MonsoonWireId;
+  anchorId: MonsoonAnchorId;
+  includeSikuL: boolean;
+  includeBracketIdler: boolean;
+  includeCarabiner: boolean;
+  bottomGuideId: MonsoonBottomGuideId;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const base = calculateSharpPointRoller({
+    widthCm: input.widthCm,
+    heightCm: input.heightCm,
+    qty: input.qty,
+    row: input.row,
+    systemId: input.systemId,
+    fabricCode: input.fabricCode,
+    includeInstall: input.includeInstall,
+    installMode: input.installMode,
+    settings: input.settings,
+  });
+
+  const wCm = Math.max(10, Number(input.widthCm) || 100);
+  const hCm = Math.max(10, Number(input.heightCm) || 100);
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const wM = wCm / 100;
+  const hM = hCm / 100;
+  const lineCount = 2; // kiri + kanan kawat sling outdoor
+  const totalWireMeters = Math.round(lineCount * hM * qty * 100) / 100;
+
+  let rawAddons = 0;
+  let rawMotorAddons = 0;
+  let nettoAddons = 0;
+  const addonTags: string[] = [];
+  const warnings: string[] = [...(base.warnings || [])];
+
+  if (!isSergeFerrariRow(input.row)) {
+    warnings.push(
+      'Rekomendasi: untuk Roller Blinds Outdoor, sangat disarankan menggunakan kain seri Serge Ferrari agar tahan UV, hujan, dan cuaca luar ruangan.'
+    );
+  }
+  if (input.wireId === 'none' && input.anchorId === 'none' && input.bottomGuideId !== 'ss_pipe_guide') {
+    warnings.push(
+      'Belum ada komponen wire sling / side guide outdoor yang dipilih. Disarankan menambahkan Kawat Sling Stainless + Angkur agar unit tidak goyang saat tertiup angin.'
+    );
+  }
+
+  // Operation mode: Manual (Hand Crank + Control Hal. 3) vs Motorized System (Motor + Remote)
+  let opLabel = '';
+  if (input.operation === 'motorized') {
+    const motor =
+      ROLLER_OUTDOOR_MOTOR_OPTIONS.find((m) => m.id === input.motorOption) ||
+      ROLLER_OUTDOOR_MOTOR_OPTIONS[0];
+    rawMotorAddons += motor.pricePerUnit * qty;
+    addonTags.push(`${motor.label} (${qty} unit)`);
+    if (input.includeMotorInstall) {
+      nettoAddons += ROLLER_OUTDOOR_MOTOR_INSTALL_NETTO * qty;
+      addonTags.push('Pasang Motorized (netto)');
+    }
+    opLabel = `Motorized (${motor.label})`;
+  } else {
+    opLabel = 'Manual (Hand Crank)';
+    if (input.includeHandCrankUnit) {
+      rawAddons += MONSOON_ADDONS.handCrankControlUnit * qty;
+      addonTags.push('Hand Crank Unit');
+    }
+    if (input.handCrankStick !== 'none') {
+      const stick = MONSOON_HAND_CRANK_STICKS.find((s) => s.id === input.handCrankStick);
+      if (stick && stick.pricePerPcs > 0) {
+        rawAddons += stick.pricePerPcs * qty;
+        addonTags.push(stick.label);
+      }
+    }
+    if (!input.includeHandCrankUnit && input.handCrankStick === 'none') {
+      warnings.push(
+        'Mode Manual dipilih tanpa Hand Crank Control Unit maupun tongkat engkol (Hal. 3).'
+      );
+    }
+  }
+
+  if (input.tubeId !== 'none') {
+    const tube = MONSOON_TUBES.find((t) => t.id === input.tubeId);
+    if (tube && tube.pricePerMeter > 0) {
+      rawAddons += Math.round(tube.pricePerMeter * Math.max(1, wM) * qty);
+      addonTags.push(tube.label);
+    }
+  }
+
+  if (input.wireId !== 'none') {
+    const wire = MONSOON_WIRES.find((w) => w.id === input.wireId);
+    if (wire && wire.pricePerMeter > 0) {
+      rawAddons += Math.round(wire.pricePerMeter * totalWireMeters);
+      addonTags.push(`${wire.label} (${formatNumber(totalWireMeters, 1)} m¹)`);
+    }
+  }
+
+  if (input.anchorId !== 'none') {
+    const anchor = MONSOON_ANCHORS.find((a) => a.id === input.anchorId);
+    if (anchor && anchor.pricePerLine > 0) {
+      const anchorQty = lineCount * qty;
+      rawAddons += anchor.pricePerLine * anchorQty;
+      addonTags.push(`${anchor.shortLabel} (${anchorQty} pcs)`);
+    }
+  }
+
+  if (input.includeSikuL) {
+    const sikuQty = lineCount * 2 * qty;
+    rawAddons += MONSOON_ADDONS.sikuLStainlessPerPcs * sikuQty;
+    addonTags.push(`Siku L SS (${sikuQty} pcs)`);
+  }
+
+  if (input.includeBracketIdler) {
+    rawAddons +=
+      (MONSOON_ADDONS.mountBracketPerPcs +
+        MONSOON_ADDONS.bracketIdlerPerPcs +
+        MONSOON_ADDONS.idlerTube65PerPcs) *
+      qty;
+    addonTags.push('Bracket & Idler Set');
+  }
+
+  if (input.includeCarabiner) {
+    const pairQty = lineCount * qty;
+    rawAddons +=
+      (MONSOON_ADDONS.carabinerHookPerPcs + MONSOON_ADDONS.ringDPerPcs) * pairQty;
+    addonTags.push(`Carabiner + Ring D (${pairQty} psg)`);
+  }
+
+  if (input.bottomGuideId === 'end_cup_nylon') {
+    rawAddons += MONSOON_ADDONS.endCupNylonPerPcs * 2 * qty;
+    addonTags.push(`End Cup Nylon (${2 * qty} pcs)`);
+  } else if (input.bottomGuideId === 'end_cup_ss') {
+    rawAddons += MONSOON_ADDONS.endCupSsPerPcs * 2 * qty;
+    addonTags.push(`End Cup SS (${2 * qty} pcs)`);
+  } else if (input.bottomGuideId === 'ss_pipe_guide') {
+    const pipeCost = Math.round(MONSOON_ADDONS.pipe125PerMeter * wM * qty);
+    const endCupCost = MONSOON_ADDONS.endCup125SsPerPcs * 2 * qty;
+    const guideCost = Math.round(MONSOON_ADDONS.sideGuidePipe05PerMeter * hM * 2 * qty);
+    rawAddons += pipeCost + endCupCost + guideCost;
+    addonTags.push('Bottom Pipe 1.25" + Side Guide 0.5"');
+  }
+
+  const addonsSell =
+    applyDiscount(rawAddons, input.settings.rollerClientDiscountPct) +
+    applyDiscount(rawMotorAddons, input.settings.rollerMotorizedClientDiscountPct) +
+    nettoAddons;
+  const addonsCost =
+    applyDiscount(rawAddons + rawMotorAddons, input.settings.rollerDealerDiscountPct) +
+    Math.round(nettoAddons * 0.78);
+
+  return finalizeResult({
+    actualAreaM2: base.actualAreaM2,
+    billingQty: base.billingQty,
+    fabricMetersMain: base.fabricMetersMain,
+    fabricMetersSheer: base.fabricMetersSheer,
+    railMetersMain: base.railMetersMain,
+    railMetersSheer: base.railMetersSheer,
+    ringsOrHooks: base.ringsOrHooks,
+    bracketsCount: base.bracketsCount,
+    materialSell: base.materialSell,
+    materialCost: base.materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: 0,
+    railCost: 0,
+    sewingSell: 0,
+    sewingCost: 0,
+    addonsSell,
+    addonsCost,
+    addonsLabel: addonTags.join(', '),
+    installSell: base.installSell,
+    installCost: base.installCost,
+    breakdownText: `Roller Outdoor · ${opLabel} · ${input.row.label} · ${base.breakdownText}`,
+    warnings: warnings.length > 0 ? warnings : undefined,
+    recommendedSystemId: base.recommendedSystemId,
+  });
+}
+
 export function calculateSharpPointVertical(input: {
   widthCm: number;
   heightCm: number;
@@ -489,6 +690,7 @@ export function calculateSharpPointVertical(input: {
 
   // Add-ons (Complete set only)
   let rawAddons = 0;
+  let rawMotorAddons = 0;
   const addonTags: string[] = [];
   const effW = Math.max(1, wM);
 
@@ -506,21 +708,26 @@ export function calculateSharpPointVertical(input: {
       addonTags.push('Rel Lengkung');
     }
     if (input.motorOption !== 'none') {
-      rawAddons += Math.round(VERTICAL_ADDONS.motorizedTrackPerMeter * effW * qty);
-      rawAddons +=
+      rawMotorAddons += Math.round(VERTICAL_ADDONS.motorizedTrackPerMeter * effW * qty);
+      rawMotorAddons +=
         (input.motorOption === 'novo_tuya'
           ? VERTICAL_ADDONS.motorNovoTuya
           : VERTICAL_ADDONS.motorNovoRts) * qty;
       addonTags.push(input.motorOption === 'novo_tuya' ? 'Motor TUYA' : 'Motor RTS');
       if (input.addRemote) {
-        rawAddons += VERTICAL_ADDONS.remoteA13 * qty;
+        rawMotorAddons += VERTICAL_ADDONS.remoteA13 * qty;
         addonTags.push('Remote A13');
       }
     }
   }
 
-  const addonsSell = applyDiscount(rawAddons, input.settings.rollerClientDiscountPct);
-  const addonsCost = applyDiscount(rawAddons, input.settings.rollerDealerDiscountPct);
+  const addonsSell =
+    applyDiscount(rawAddons, input.settings.rollerClientDiscountPct) +
+    applyDiscount(rawMotorAddons, input.settings.rollerMotorizedClientDiscountPct);
+  const addonsCost = applyDiscount(
+    rawAddons + rawMotorAddons,
+    input.settings.rollerDealerDiscountPct
+  );
 
   let installSell = 0;
   let installCost = 0;
@@ -605,6 +812,7 @@ export function calculateSharpPointVenetian(input: {
   const breakdownText = `${grp.shortName} ${input.variant.slatName}${comboNote} · ${formatNumber(billingQty, 2)} m²`;
 
   let rawDiscountableAddons = 0;
+  let rawMotorAddons = 0;
   let nettoAddons = 0;
   const addonTags: string[] = [];
   const warnings: string[] = [];
@@ -618,8 +826,8 @@ export function calculateSharpPointVenetian(input: {
     addonTags.push('Bidang Miring');
   }
   if (input.motorOption !== 'none') {
-    rawDiscountableAddons += Math.round(VENETIAN_ADDONS.box50MotorizedPerMeter * effW * qty);
-    rawDiscountableAddons +=
+    rawMotorAddons += Math.round(VENETIAN_ADDONS.box50MotorizedPerMeter * effW * qty);
+    rawMotorAddons +=
       (input.motorOption === 'novo_tuya'
         ? VENETIAN_ADDONS.motorNovoTuya
         : VENETIAN_ADDONS.motorNovoWt) * qty;
@@ -634,9 +842,11 @@ export function calculateSharpPointVenetian(input: {
   }
 
   const addonsSell =
-    applyDiscount(rawDiscountableAddons, input.settings.rollerClientDiscountPct) + nettoAddons;
+    applyDiscount(rawDiscountableAddons, input.settings.rollerClientDiscountPct) +
+    applyDiscount(rawMotorAddons, input.settings.rollerMotorizedClientDiscountPct) +
+    nettoAddons;
   const addonsCost =
-    applyDiscount(rawDiscountableAddons, input.settings.rollerDealerDiscountPct) +
+    applyDiscount(rawDiscountableAddons + rawMotorAddons, input.settings.rollerDealerDiscountPct) +
     Math.round(nettoAddons * 0.8);
 
   let installSell = 0;
@@ -716,6 +926,7 @@ export function calculateSharpPointWooden(input: {
   const breakdownText = `${input.variant.slatName} (${input.variant.systemLabel}) · ${formatNumber(billingQty, 2)} m² (min. 1,00 m²/unit)`;
 
   let rawDiscountableAddons = 0;
+  let rawMotorAddons = 0;
   let nettoAddons = 0;
   const addonTags: string[] = [];
   const warnings: string[] = [];
@@ -726,8 +937,8 @@ export function calculateSharpPointWooden(input: {
   }
 
   if (input.motorOption !== 'none') {
-    rawDiscountableAddons += Math.round(WOODEN_ADDONS.box50MotorizedPerMeter * effW * qty);
-    rawDiscountableAddons +=
+    rawMotorAddons += Math.round(WOODEN_ADDONS.box50MotorizedPerMeter * effW * qty);
+    rawMotorAddons +=
       (input.motorOption === 'novo_tuya'
         ? WOODEN_ADDONS.motorNovoTuya
         : WOODEN_ADDONS.motorNovoWt) * qty;
@@ -742,9 +953,11 @@ export function calculateSharpPointWooden(input: {
   }
 
   const addonsSell =
-    applyDiscount(rawDiscountableAddons, input.settings.rollerClientDiscountPct) + nettoAddons;
+    applyDiscount(rawDiscountableAddons, input.settings.rollerClientDiscountPct) +
+    applyDiscount(rawMotorAddons, input.settings.rollerMotorizedClientDiscountPct) +
+    nettoAddons;
   const addonsCost =
-    applyDiscount(rawDiscountableAddons, input.settings.rollerDealerDiscountPct) +
+    applyDiscount(rawDiscountableAddons + rawMotorAddons, input.settings.rollerDealerDiscountPct) +
     Math.round(nettoAddons * 0.8);
 
   let installSell = 0;
@@ -1096,6 +1309,137 @@ export function calculateSharpPointMonsoon(input: {
     railMetersMain: 0,
     railMetersSheer: 0,
     ringsOrHooks: 0,
+    bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: 0,
+    railCost: 0,
+    sewingSell: 0,
+    sewingCost: 0,
+    addonsSell,
+    addonsCost,
+    addonsLabel: addonTags.join(', '),
+    installSell,
+    installCost,
+    breakdownText,
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
+export function calculateSharpPointPvcStrip(input: {
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  model: PvcStripModel;
+  overlap: PvcStripOverlapId;
+  includeCoverPlate: boolean;
+  includeBottomCover: boolean;
+  includeAssembly: boolean;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const wCm = Math.max(20, Number(input.widthCm) || 120);
+  const hCm = Math.max(50, Number(input.heightCm) || 210);
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const wM = wCm / 100;
+  const hM = hCm / 100;
+  const actualAreaM2 = wM * hM * qty;
+
+  const stripCountPerSet = computePvcStripCount(wCm, input.model, input.overlap);
+  const totalStrips = stripCountPerSet * qty;
+  // Footnote 1: Jumlah daun x meter linear tinggi
+  const totalStripLinearM = Math.round(totalStrips * hM * 100) / 100;
+
+  let rawPvcTotal = 0;
+  let rawHardwareTotal = 0;
+  let nettoAddons = 0;
+  const addonTags: string[] = [];
+  const warnings: string[] = [];
+  let breakdownText = '';
+
+  if (input.model === 'reguler') {
+    const p = PVC_STRIP_PRICES.reguler;
+    rawPvcTotal = Math.round(totalStripLinearM * p.pvcClearPerMeterHeight);
+    rawHardwareTotal += Math.round(wM * qty * p.headRailSsPerMeterWidth);
+    addonTags.push(`Head Rail SS 202 (${formatNumber(wM * qty, 2)} m)`);
+    rawHardwareTotal += totalStrips * p.claspSsPerPcs;
+    addonTags.push(`Clasp SS 202 (${totalStrips} pcs)`);
+
+    if (input.includeCoverPlate) {
+      rawHardwareTotal += Math.round(wM * qty * p.coverPlatePerMeterWidth);
+      addonTags.push('Cover Plate');
+    }
+
+    const overlapLabel =
+      input.overlap === 'overlap_50'
+        ? 'overlap 50%'
+        : input.overlap === 'none'
+        ? 'tanpa overlap'
+        : 'overlap 25%';
+    breakdownText = `PVC Strip Reguler 20cm (2,5mm · ${overlapLabel}) · ${totalStrips} daun × ${formatNumber(hM, 2)} m = ${formatNumber(totalStripLinearM, 2)} m¹`;
+  } else {
+    const p = PVC_STRIP_PRICES.magnetic;
+    rawPvcTotal = Math.round(totalStripLinearM * p.pvcMagneticPerMeterHeight);
+    rawHardwareTotal += Math.round(wM * qty * p.topTrackSsPerMeterWidth);
+    addonTags.push(`Top Track SS (${formatNumber(wM * qty, 2)} m)`);
+    rawHardwareTotal += totalStrips * p.slatHangerSsPerPcs;
+    addonTags.push(`Slat Hanger SS (${totalStrips} pcs)`);
+
+    if (input.includeBottomCover) {
+      rawHardwareTotal += totalStrips * p.bottomCoverPerPcs;
+      addonTags.push(`Bottom Cover (${totalStrips} pcs)`);
+    }
+
+    breakdownText = `PVC Strip Magnetic 35cm · ${totalStrips} daun × ${formatNumber(hM, 2)} m = ${formatNumber(totalStripLinearM, 2)} m¹`;
+  }
+
+  if (input.includeAssembly) {
+    // Footnote 2: Biaya perakitan Rp 70.000/m lebar (netto)
+    nettoAddons += Math.round(wM * qty * PVC_STRIP_PRICES.assemblyPerMeterWidthNetto);
+    addonTags.push('Perakitan (netto)');
+  }
+
+  const materialSell = applyDiscount(rawPvcTotal, input.settings.rollerClientDiscountPct);
+  const materialCost = applyDiscount(rawPvcTotal, input.settings.rollerDealerDiscountPct);
+  const addonsSell =
+    applyDiscount(rawHardwareTotal, input.settings.rollerClientDiscountPct) + nettoAddons;
+  const addonsCost =
+    applyDiscount(rawHardwareTotal, input.settings.rollerDealerDiscountPct) +
+    Math.round(nettoAddons * 0.78);
+
+  let installSell = 0;
+  let installCost = 0;
+  if (input.includeInstall) {
+    if (input.installMode === 'per_m2') {
+      // Footnote 3: Biaya pemasangan daerah Jakarta Rp 15.000/m² netto (minimal 15m²)
+      const installArea = Math.max(PVC_STRIP_PRICES.installMinM2, actualAreaM2);
+      installSell = Math.round(installArea * PVC_STRIP_PRICES.installRatePerM2Netto);
+      installCost = Math.round(installSell * 0.75);
+      if (actualAreaM2 < PVC_STRIP_PRICES.installMinM2) {
+        warnings.push(
+          `Pemasangan Jakarta dikenakan minimum ${PVC_STRIP_PRICES.installMinM2} m² (Rp ${formatNumber(
+            PVC_STRIP_PRICES.installMinM2 * PVC_STRIP_PRICES.installRatePerM2Netto,
+            0
+          )} netto).`
+        );
+      }
+    } else {
+      installSell = input.settings.installFeePerUnit * qty;
+      installCost = input.settings.installCostPerUnit * qty;
+    }
+  }
+
+  return finalizeResult({
+    actualAreaM2,
+    billingQty: totalStripLinearM,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: wM * qty,
+    railMetersSheer: 0,
+    ringsOrHooks: totalStrips,
     bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
     materialSell,
     materialCost,

@@ -12,16 +12,19 @@ import {
   ZebraFamilyId,
   ZebraSystemId,
   MonsoonMode,
+  PvcStripModel,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
 import { CatalogSwatch } from './CatalogSwatch';
 import { RollerMatrixView } from './RollerMatrixView';
+import { RollerOutdoorMatrixView } from './RollerOutdoorMatrixView';
 import { VerticalMatrixView } from './VerticalMatrixView';
 import { VenetianMatrixView } from './VenetianMatrixView';
 import { WoodenMatrixView } from './WoodenMatrixView';
 import { ZebraMatrixView } from './ZebraMatrixView';
 import { MonsoonMatrixView } from './MonsoonMatrixView';
+import { PvcStripMatrixView } from './PvcStripMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -30,6 +33,7 @@ interface CatalogViewProps {
   onDeleteItem: (id: string) => void;
   onUseInCalculator: (itemId: string) => void;
   onPickRollerMatrix: (rowId: string, systemId: RollerSystemId, fabricCode?: string) => void;
+  onPickRollerOutdoor: (rowId: string, systemId: RollerSystemId) => void;
   onPickVerticalMatrix: (
     rowId: string,
     systemId: VerticalSystemId,
@@ -40,6 +44,11 @@ interface CatalogViewProps {
   onPickWoodenMatrix: (variantId: string) => void;
   onPickZebraMatrix: (family: ZebraFamilyId, rowId: string, systemId: ZebraSystemId) => void;
   onPickMonsoonMatrix: (mode: MonsoonMode, sampleWidthCm?: number, sampleHeightCm?: number) => void;
+  onPickPvcStripMatrix: (
+    model: PvcStripModel,
+    sampleWidthCm?: number,
+    sampleHeightCm?: number
+  ) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -76,14 +85,24 @@ export function CatalogView({
   onDeleteItem,
   onUseInCalculator,
   onPickRollerMatrix,
+  onPickRollerOutdoor,
   onPickVerticalMatrix,
   onPickVenetianMatrix,
   onPickWoodenMatrix,
   onPickZebraMatrix,
   onPickMonsoonMatrix,
+  onPickPvcStripMatrix,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
-    'umum' | 'sharppoint' | 'vertical' | 'venetian' | 'wooden' | 'zebra' | 'monsoon'
+    | 'umum'
+    | 'sharppoint'
+    | 'roller_outdoor'
+    | 'vertical'
+    | 'venetian'
+    | 'wooden'
+    | 'zebra'
+    | 'monsoon'
+    | 'pvc_strip'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -159,7 +178,7 @@ export function CatalogView({
               Katalog Kain &amp; Blinds
             </h1>
             <p className="text-sm text-slate-200 mt-1 max-w-xl">
-              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian, Wooden, Zebra/Venus/Ares &amp; Monsoon Blinds beserta katalog kain umum dalam satu tempat.
+              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian, Wooden, Zebra/Venus/Ares, Monsoon &amp; PVC Strip Curtain beserta katalog kain umum dalam satu tempat.
             </p>
           </div>
           {catalogMode === 'umum' && (
@@ -187,6 +206,17 @@ export function CatalogView({
           }`}
         >
           Roller Blinds
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('roller_outdoor')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'roller_outdoor'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Roller Outdoor
         </button>
         <button
           type="button"
@@ -245,6 +275,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('pvc_strip')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'pvc_strip'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          PVC Strip Curtain
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -258,6 +299,8 @@ export function CatalogView({
 
       {catalogMode === 'sharppoint' ? (
         <RollerMatrixView settings={settings} onPickCell={onPickRollerMatrix} />
+      ) : catalogMode === 'roller_outdoor' ? (
+        <RollerOutdoorMatrixView settings={settings} onPickOutdoor={onPickRollerOutdoor} />
       ) : catalogMode === 'vertical' ? (
         <VerticalMatrixView settings={settings} onPickCell={onPickVerticalMatrix} />
       ) : catalogMode === 'venetian' ? (
@@ -268,6 +311,8 @@ export function CatalogView({
         <ZebraMatrixView settings={settings} onPickCell={onPickZebraMatrix} />
       ) : catalogMode === 'monsoon' ? (
         <MonsoonMatrixView settings={settings} onPickMode={onPickMonsoonMatrix} />
+      ) : catalogMode === 'pvc_strip' ? (
+        <PvcStripMatrixView settings={settings} onPickModel={onPickPvcStripMatrix} />
       ) : (
         <>
           {/* Category filter bar */}
