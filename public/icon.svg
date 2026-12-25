@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#1E5C53" />
+  <!-- Curtain rail -->
+  <rect x="92" y="122" width="328" height="22" rx="11" fill="#F7F8FA" />
+  <circle cx="92" cy="133" r="14" fill="#F7F8FA" />
+  <circle cx="420" cy="133" r="14" fill="#F7F8FA" />
+  <!-- Left curtain panel with pleats -->
+  <rect x="112" y="156" width="40" height="228" rx="6" fill="#F7F8FA" />
+  <rect x="160" y="156" width="36" height="228" rx="6" fill="#CDE0DC" />
+  <rect x="204" y="156" width="26" height="228" rx="6" fill="#F7F8FA" opacity="0.88" />
+  <!-- Right curtain panel with pleats -->
+  <rect x="360" y="156" width="40" height="228" rx="6" fill="#F7F8FA" />
+  <rect x="316" y="156" width="36" height="228" rx="6" fill="#CDE0DC" />
+  <rect x="282" y="156" width="26" height="228" rx="6" fill="#F7F8FA" opacity="0.88" />
+  <!-- Center window mullions -->
+  <rect x="242" y="168" width="28" height="196" rx="4" fill="none" stroke="#F7F8FA" stroke-width="6" opacity="0.55" />
+  <!-- Subtle architectural measurement rule -->
+  <rect x="112" y="408" width="288" height="6" rx="3" fill="#CDE0DC" />
+  <rect x="112" y="398" width="6" height="26" rx="3" fill="#F7F8FA" />
+  <rect x="184" y="402" width="5" height="18" rx="2.5" fill="#CDE0DC" />
+  <rect x="253.5" y="398" width="5" height="26" rx="2.5" fill="#F7F8FA" />
+  <rect x="323" y="402" width="5" height="18" rx="2.5" fill="#CDE0DC" />
+  <rect x="394" y="398" width="6" height="26" rx="3" fill="#F7F8FA" />
+</svg>

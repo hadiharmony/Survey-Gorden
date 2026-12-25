@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, RotateCcw, Upload } from 'lucide-react';
 import { AppDataState, BusinessSettings, RailType } from '../types/gorden';
 import { exportAppDataToJson, parseImportedBackup } from '../utils/storage';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
   settings: BusinessSettings;
@@ -388,6 +389,19 @@ export function SettingsView({
             </button>
           )}
         </div>
+      </section>
+
+      {/* Mobile App Installation (PWA) */}
+      <section className="bg-white border border-[#E2E5EC] rounded-lg p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#141921]">
+            05. Pasang Aplikasi di HP (Layar Utama)
+          </h2>
+          <p className="text-xs text-[#525B6B] mt-0.5">
+            Pasang UkurGorden di layar utama Android atau iPhone agar terbuka layar penuh seperti aplikasi asli dan tetap bisa dipakai saat sinyal lemah di lokasi survei.
+          </p>
+        </div>
+        <PWAInstallButton variant="card" />
       </section>
     </div>
   );

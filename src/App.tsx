@@ -32,6 +32,8 @@ import { ProjectsView } from './components/ProjectsView';
 import { CatalogView } from './components/CatalogView';
 import { SettingsView } from './components/SettingsView';
 import { PrintQuotation } from './components/PrintQuotation';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): CalculatorDraft {
   const firstMain = catalog.find((c) => c.category === 'gorden') || catalog[0];
@@ -365,15 +367,18 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary CTA */}
-          <button
-            type="button"
-            onClick={() => setNewProjectModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Proyek Baru
-          </button>
+          {/* Zone 3: Install PWA (when available) + primary CTA */}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
+            <button
+              type="button"
+              onClick={() => setNewProjectModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Proyek Baru
+            </button>
+          </div>
         </div>
       </header>
 
@@ -630,6 +635,9 @@ export default function App() {
           {toast}
         </div>
       )}
+
+      {/* Subtle offline status indicator */}
+      <OfflineIndicator />
 
       {/* Print-only A4 Quotation sheet */}
       <PrintQuotation
