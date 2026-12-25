@@ -1,0 +1,356 @@
+export type ActiveTab = 'kalkulator' | 'proyek' | 'katalog' | 'pengaturan';
+
+export type ProductCategory =
+  | 'gorden'
+  | 'vitrase'
+  | 'roller'
+  | 'zebra'
+  | 'vertical'
+  | 'wooden'
+  | 'venetian';
+
+export const CATEGORY_LABELS: Record<ProductCategory, string> = {
+  gorden: 'Gorden',
+  vitrase: 'Vitrase',
+  roller: 'Roller Blinds',
+  zebra: 'Zebra / Rainbow',
+  vertical: 'Vertical Blinds',
+  wooden: 'Wooden Blinds',
+  venetian: 'Venetian Blinds',
+};
+
+export type OpacityLevel =
+  | 'Blackout'
+  | 'Dimout'
+  | 'Semi-Sheer'
+  | 'Sheer'
+  | 'Sunscreen'
+  | 'Solid';
+
+export type MountType = 'inside' | 'outside';
+export type CurtainStyle = 'smokering' | 'lipit' | 'ripple';
+export type RailType = 'soka' | 'minimalis' | 'heavy_duty';
+
+export type OrderStatus =
+  | 'survei'
+  | 'penawaran'
+  | 'dp'
+  | 'produksi'
+  | 'pasang'
+  | 'lunas';
+
+export const ORDER_STATUS_SEQUENCE: OrderStatus[] = [
+  'survei',
+  'penawaran',
+  'dp',
+  'produksi',
+  'pasang',
+  'lunas',
+];
+
+export const STATUS_META: Record<
+  OrderStatus,
+  { label: string; textClass: string; bgClass: string; borderClass: string }
+> = {
+  survei: {
+    label: 'Survei',
+    textClass: 'text-slate-700',
+    bgClass: 'bg-slate-100',
+    borderClass: 'border-slate-300',
+  },
+  penawaran: {
+    label: 'Penawaran',
+    textClass: 'text-amber-800',
+    bgClass: 'bg-amber-50',
+    borderClass: 'border-amber-300',
+  },
+  dp: {
+    label: 'DP Masuk',
+    textClass: 'text-sky-800',
+    bgClass: 'bg-sky-50',
+    borderClass: 'border-sky-300',
+  },
+  produksi: {
+    label: 'Produksi',
+    textClass: 'text-indigo-800',
+    bgClass: 'bg-indigo-50',
+    borderClass: 'border-indigo-300',
+  },
+  pasang: {
+    label: 'Pasang',
+    textClass: 'text-teal-800',
+    bgClass: 'bg-teal-50',
+    borderClass: 'border-teal-300',
+  },
+  lunas: {
+    label: 'Lunas',
+    textClass: 'text-emerald-800',
+    bgClass: 'bg-emerald-50',
+    borderClass: 'border-emerald-300',
+  },
+};
+
+export interface CatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  category: ProductCategory;
+  unit: 'meter' | 'm2';
+  fabricWidthCm?: number;
+  costPrice: number;
+  sellPrice: number;
+  colorHex: string;
+  opacityLevel: OpacityLevel;
+  imageUrl?: string;
+  inStock: boolean;
+  notes?: string;
+}
+
+/* ---------- SharpPoint Roller Matrix ---------- */
+export type RollerSystemId =
+  | 'flexi_stop'
+  | 'frame_mount'
+  | 'chain_hd_xl'
+  | 'xl_pro'
+  | 'one_touch'
+  | 'jumbo'
+  | 'cover_box'
+  | 'windproof'
+  | 'fabric_only';
+
+export interface RollerSystemSpec {
+  id: RollerSystemId;
+  name: string;
+  shortName: string;
+  tubeSpec: string;
+  chainSpec?: string;
+  maxWidthCm?: number;
+  maxHeightCm?: number;
+  minWidthCm?: number;
+  maxLoadKg?: number;
+  maxVolSqm?: number;
+}
+
+export interface RollerMatrixRow {
+  id: string;
+  series: string;
+  label: string;
+  codes: string[];
+  colorHex: string;
+  opacityLevel: OpacityLevel;
+  isSystemOnly?: boolean;
+  prices: Record<RollerSystemId, number>;
+}
+
+/* ---------- SharpPoint Vertical Matrix ---------- */
+export type VerticalSystemId = 'box_og' | 'box_op' | 'fabric_only';
+export type VerticalSlatSize = '127mm' | '90mm';
+export type VerticalMotorOption = 'none' | 'novo_rts' | 'novo_tuya';
+
+export interface VerticalSystemSpec {
+  id: VerticalSystemId;
+  name: string;
+  shortName: string;
+  note: string;
+}
+
+export interface VerticalMatrixRow {
+  id: string;
+  series: string;
+  label: string;
+  codes: string[];
+  colorHex: string;
+  opacityLevel: OpacityLevel;
+  isSystemOnly?: boolean;
+  prices: Record<VerticalSystemId, number>;
+}
+
+/* ---------- SharpPoint Venetian Matrix ---------- */
+export type VenetianGroupId =
+  | 'vb25_manual'
+  | 'vb50_cord'
+  | 'vb25_stick'
+  | 'vb50_lantex'
+  | 'vb25_chain'
+  | 'vb25_antispy';
+
+export type VenetianColorCombo = 'standard' | 'combo_3' | 'combo_5';
+export type VenetianMotorOption = 'none' | 'novo_wt' | 'novo_tuya';
+
+export interface VenetianGroupSpec {
+  id: VenetianGroupId;
+  name: string;
+  shortName: string;
+  slatLabel: string;
+  isNew?: boolean;
+  note: string;
+}
+
+export interface VenetianVariant {
+  id: string;
+  groupId: VenetianGroupId;
+  slatName: string;
+  slatWidthMm: 25 | 50;
+  pricelistPerM2: number;
+  colorHex: string;
+  opacityLevel: OpacityLevel;
+}
+
+/* ---------- Calculation & Orders ---------- */
+export interface CalculationResult {
+  actualAreaM2: number;
+  billingQty: number;
+  fabricMetersMain: number;
+  fabricMetersSheer: number;
+  railMetersMain: number;
+  railMetersSheer: number;
+  ringsOrHooks: number;
+  bracketsCount: number;
+  materialSell: number;
+  materialCost: number;
+  sheerSell: number;
+  sheerCost: number;
+  railSell: number;
+  railCost: number;
+  sewingSell: number;
+  sewingCost: number;
+  addonsSell?: number;
+  addonsCost?: number;
+  addonsLabel?: string;
+  installSell: number;
+  installCost: number;
+  totalSell: number;
+  totalCost: number;
+  estimatedProfit: number;
+  marginPercent: number;
+  breakdownText: string;
+  warnings?: string[];
+  recommendedSystemId?: RollerSystemId;
+}
+
+export interface WindowItem {
+  id: string;
+  roomName: string;
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  mountType: MountType;
+  productId: string;
+  productNameSnapshot: string;
+  category: ProductCategory;
+  colorHexSnapshot: string;
+  pleatRatio: number;
+  curtainStyle: CurtainStyle;
+  railType: RailType;
+  includeRail: boolean;
+  includeSheer: boolean;
+  sheerProductId?: string;
+  sheerProductNameSnapshot?: string;
+  includeBoxCover: boolean;
+  includeInstall: boolean;
+  // Roller Matrix metadata
+  useRollerMatrix?: boolean;
+  rollerRowId?: string;
+  rollerSystemId?: RollerSystemId;
+  rollerFabricCode?: string;
+  // Vertical Matrix metadata
+  useVerticalMatrix?: boolean;
+  verticalRowId?: string;
+  verticalSystemId?: VerticalSystemId;
+  verticalFabricCode?: string;
+  verticalSlatSize?: VerticalSlatSize;
+  verticalWandControl?: boolean;
+  verticalSloped?: boolean;
+  verticalCurved?: boolean;
+  verticalMotorOption?: VerticalMotorOption;
+  verticalAddRemote?: boolean;
+  // Venetian Matrix metadata
+  useVenetianMatrix?: boolean;
+  venetianVariantId?: string;
+  venetianColorCombo?: VenetianColorCombo;
+  venetianHoldDownQty?: number;
+  venetianSloped?: boolean;
+  venetianMotorOption?: VenetianMotorOption;
+  venetianIncludeMotorInstall?: boolean;
+  notes: string;
+  calc: CalculationResult;
+}
+
+export interface ProjectOrder {
+  id: string;
+  code: string;
+  clientName: string;
+  clientPhone: string;
+  address: string;
+  surveyDate: string;
+  installDate?: string;
+  status: OrderStatus;
+  windows: WindowItem[];
+  discountType: 'percent' | 'nominal';
+  discountValue: number;
+  transportFee: number;
+  includeTax: boolean;
+  dpPaid: number;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RailPriceSpec {
+  label: string;
+  costPerMeter: number;
+  sellPerMeter: number;
+}
+
+export interface BusinessSettings {
+  businessName: string;
+  tagline: string;
+  phone: string;
+  address: string;
+  bankInfo: string;
+  quoteTerms: string;
+  warrantyNote: string;
+  defaultPleatRatio: number;
+  minBlindsM2: number;
+  sewingSellPerMeter: number;
+  sewingCostPerMeter: number;
+  installFeePerUnit: number;
+  installCostPerUnit: number;
+  boxCoverPricePerMeter: number;
+  boxCoverCostPerMeter: number;
+  taxPercent: number;
+  railPrices: Record<RailType, RailPriceSpec>;
+  rollerDealerDiscountPct: number;
+  rollerClientDiscountPct: number;
+  rollerInstallRatePerM2: number;
+  rollerInstallMinM2: number;
+}
+
+export interface AppDataState {
+  version: number;
+  catalog: CatalogItem[];
+  projects: ProjectOrder[];
+  settings: BusinessSettings;
+}
+
+export const WALL_PRESETS: { id: string; name: string; hex: string }[] = [
+  { id: 'putih-hangat', name: 'Putih Hangat', hex: '#F4F1EC' },
+  { id: 'abu-terang', name: 'Abu Muda', hex: '#E6E8EC' },
+  { id: 'greige', name: 'Greige', hex: '#DCD5CA' },
+  { id: 'sage', name: 'Sage Lembut', hex: '#D8E0D7' },
+  { id: 'biru-abu', name: 'Biru Abu', hex: '#D6DEE5' },
+  { id: 'gelap', name: 'Aksen Gelap', hex: '#434A54' },
+];
+
+export const FABRIC_PRESETS: { id: string; name: string; hex: string }[] = [
+  { id: 'charcoal', name: 'Charcoal', hex: '#4B5056' },
+  { id: 'sand', name: 'Sand Beige', hex: '#B8A995' },
+  { id: 'ivory', name: 'Ivory Cream', hex: '#EFEAE0' },
+  { id: 'silver', name: 'Silver Grey', hex: '#9BA2AB' },
+  { id: 'sage-leaf', name: 'Sage Green', hex: '#7A8C7D' },
+  { id: 'navy', name: 'Slate Navy', hex: '#2F4450' },
+  { id: 'walnut', name: 'Walnut', hex: '#6F4E37' },
+  { id: 'terracotta', name: 'Terracotta', hex: '#9A6351' },
+  { id: 'taupe', name: 'Taupe', hex: '#8F8478' },
+  { id: 'black', name: 'Matte Black', hex: '#282C32' },
+];

@@ -1,0 +1,6 @@
+{
+  "name": "UkurGorden",
+  "description": "Kalkulator ukur, katalog kain, visualisator jendela, dan estimator penawaran gorden & blinds interior.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

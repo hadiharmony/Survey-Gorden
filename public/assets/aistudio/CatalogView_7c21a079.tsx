@@ -1,0 +1,553 @@
+import { useMemo, useState } from 'react';
+import { Calculator, Edit3, Plus, Trash2, X } from 'lucide-react';
+import {
+  BusinessSettings,
+  CATEGORY_LABELS,
+  CatalogItem,
+  ProductCategory,
+  RollerSystemId,
+  VenetianColorCombo,
+  VerticalSlatSize,
+  VerticalSystemId,
+} from '../types/gorden';
+import { formatRupiah } from '../utils/calculator';
+import { HERO_LIVING_IMAGE } from '../data/seedData';
+import { CatalogSwatch } from './CatalogSwatch';
+import { RollerMatrixView } from './RollerMatrixView';
+import { VerticalMatrixView } from './VerticalMatrixView';
+import { VenetianMatrixView } from './VenetianMatrixView';
+
+interface CatalogViewProps {
+  catalog: CatalogItem[];
+  settings: BusinessSettings;
+  onSaveItem: (item: CatalogItem, isEdit: boolean) => void;
+  onDeleteItem: (id: string) => void;
+  onUseInCalculator: (itemId: string) => void;
+  onPickRollerMatrix: (rowId: string, systemId: RollerSystemId, fabricCode?: string) => void;
+  onPickVerticalMatrix: (
+    rowId: string,
+    systemId: VerticalSystemId,
+    slatSize: VerticalSlatSize,
+    fabricCode?: string
+  ) => void;
+  onPickVenetianMatrix: (variantId: string, colorCombo: VenetianColorCombo) => void;
+}
+
+const COLOR_SWATCHES = [
+  '#4B5056',
+  '#B8A995',
+  '#7A8C7D',
+  '#2F4450',
+  '#6F4E37',
+  '#8E9296',
+  '#C1B39E',
+  '#F3EFE6',
+  '#2C3E50',
+  '#8D5B4C',
+];
+
+const EMPTY_FORM: Omit<CatalogItem, 'id'> = {
+  code: '',
+  name: '',
+  category: 'gorden',
+  unit: 'meter',
+  fabricWidthCm: 280,
+  costPrice: 80000,
+  sellPrice: 145000,
+  colorHex: '#4B5056',
+  opacityLevel: 'Blackout',
+  inStock: true,
+  notes: '',
+};
+
+export function CatalogView({
+  catalog,
+  settings,
+  onSaveItem,
+  onDeleteItem,
+  onUseInCalculator,
+  onPickRollerMatrix,
+  onPickVerticalMatrix,
+  onPickVenetianMatrix,
+}: CatalogViewProps) {
+  const [catalogMode, setCatalogMode] = useState<'umum' | 'sharppoint' | 'vertical' | 'venetian'>('sharppoint');
+  const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<Omit<CatalogItem, 'id'>>(EMPTY_FORM);
+
+  const filtered = useMemo(
+    () =>
+      filterCat === 'all' ? catalog : catalog.filter((c) => c.category === filterCat),
+    [catalog, filterCat]
+  );
+
+  const openAdd = () => {
+    setEditingId(null);
+    setForm({
+      ...EMPTY_FORM,
+      code: `KR-${String(catalog.length + 1).padStart(3, '0')}`,
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = (item: CatalogItem) => {
+    setEditingId(item.id);
+    setForm({
+      code: item.code,
+      name: item.name,
+      category: item.category,
+      unit: item.unit,
+      fabricWidthCm: item.fabricWidthCm,
+      costPrice: item.costPrice,
+      sellPrice: item.sellPrice,
+      colorHex: item.colorHex,
+      opacityLevel: item.opacityLevel,
+      imageUrl: item.imageUrl,
+      inStock: item.inStock,
+      notes: item.notes || '',
+    });
+    setModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    const isCurtain = form.category === 'gorden' || form.category === 'vitrase';
+    const item: CatalogItem = {
+      ...form,
+      id: editingId || `cat-${Date.now()}`,
+      name: form.name.trim(),
+      code: form.code.trim() || `KD-${Date.now().toString().slice(-3)}`,
+      unit: isCurtain ? 'meter' : 'm2',
+      fabricWidthCm: isCurtain ? Number(form.fabricWidthCm) || 280 : undefined,
+      costPrice: Math.max(0, Number(form.costPrice) || 0),
+      sellPrice: Math.max(0, Number(form.sellPrice) || 0),
+    };
+    onSaveItem(item, Boolean(editingId));
+    setModalOpen(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Editorial showcase banner */}
+      <div className="relative rounded-lg overflow-hidden border border-[#E2E5EC] bg-[#141921] min-h-[180px] sm:min-h-[210px] flex items-end">
+        <img
+          src={HERO_LIVING_IMAGE}
+          alt="Inspirasi ruang tamu dengan gorden linen blackout dan vitrase putih"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover opacity-80"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#141921]/90 via-[#141921]/45 to-transparent" />
+        <div className="relative z-10 w-full p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white tracking-tight text-balance">
+              Katalog Kain &amp; Blinds
+            </h1>
+            <p className="text-sm text-slate-200 mt-1 max-w-xl">
+              Matriks pricelist resmi SharpPoint Roller, Vertical &amp; Venetian Blinds beserta katalog kain umum dalam satu tempat.
+            </p>
+          </div>
+          {catalogMode === 'umum' && (
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#141921] bg-white hover:bg-slate-100 rounded-lg whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Produk
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Mode Switcher: Matriks Roller / Vertical / Katalog Umum */}
+      <div className="flex items-center gap-1 p-1 bg-[#EEF0F4] rounded-lg w-fit overflow-x-auto max-w-full">
+        <button
+          type="button"
+          onClick={() => setCatalogMode('sharppoint')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'sharppoint'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Roller Blinds
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('vertical')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'vertical'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Vertical Blinds
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('venetian')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'venetian'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Venetian Blinds
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode('umum')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'umum'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Katalog Umum ({catalog.length})
+        </button>
+      </div>
+
+      {catalogMode === 'sharppoint' ? (
+        <RollerMatrixView settings={settings} onPickCell={onPickRollerMatrix} />
+      ) : catalogMode === 'vertical' ? (
+        <VerticalMatrixView settings={settings} onPickCell={onPickVerticalMatrix} />
+      ) : catalogMode === 'venetian' ? (
+        <VenetianMatrixView settings={settings} onPickVariant={onPickVenetianMatrix} />
+      ) : (
+        <>
+          {/* Category filter bar */}
+          <div className="flex items-center gap-1 p-1 bg-[#EEF0F4] rounded-lg overflow-x-auto max-w-full">
+            <button
+              type="button"
+              onClick={() => setFilterCat('all')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                filterCat === 'all'
+                  ? 'bg-white text-[#141921] shadow-xs'
+                  : 'text-[#525B6B] hover:text-[#141921]'
+              }`}
+            >
+              Semua ({catalog.length})
+            </button>
+            {(Object.keys(CATEGORY_LABELS) as ProductCategory[]).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setFilterCat(cat)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  filterCat === cat
+                    ? 'bg-white text-[#141921] shadow-xs'
+                    : 'text-[#525B6B] hover:text-[#141921]'
+                }`}
+              >
+                {CATEGORY_LABELS[cat]}
+              </button>
+            ))}
+          </div>
+
+      {/* Product Grid */}
+      {filtered.length === 0 ? (
+        <div className="bg-white border border-[#E2E5EC] rounded-lg p-10 text-center">
+          <p className="text-sm font-medium text-[#141921]">Belum ada produk di kategori ini</p>
+          <button
+            type="button"
+            onClick={openAdd}
+            className="mt-3 px-4 py-2 text-xs font-semibold text-white bg-[#1E5C53] rounded-lg"
+          >
+            Tambah Produk Baru
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filtered.map((item) => {
+            const margin =
+              item.sellPrice > 0
+                ? Math.round(((item.sellPrice - item.costPrice) / item.sellPrice) * 100)
+                : 0;
+            return (
+              <article
+                key={item.id}
+                className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden flex flex-col"
+              >
+                <CatalogSwatch item={item} className="w-full h-40" />
+
+                <div className="p-4 flex-1 flex flex-col">
+                  <div className="text-xs text-[#525B6B] flex items-center gap-1.5">
+                    <span>{CATEGORY_LABELS[item.category]}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">{item.code}</span>
+                    {item.fabricWidthCm && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono">L {item.fabricWidthCm}cm</span>
+                      </>
+                    )}
+                  </div>
+
+                  <h2 className="font-display text-base font-semibold text-[#141921] mt-1">
+                    {item.name}
+                  </h2>
+
+                  {item.notes && (
+                    <p className="text-xs text-[#525B6B] mt-1.5 line-clamp-2">{item.notes}</p>
+                  )}
+
+                  <div className="mt-4 pt-3 border-t border-[#E2E5EC] flex items-end justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] text-[#525B6B]">
+                        Harga Jual / {item.unit === 'm2' ? 'm²' : 'meter'}
+                      </div>
+                      <div className="font-mono text-base font-semibold text-[#141921] tabular-nums">
+                        {formatRupiah(item.sellPrice)}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[11px] text-[#525B6B]">Modal · Margin</div>
+                      <div className="font-mono text-xs text-[#525B6B] tabular-nums">
+                        {formatRupiah(item.costPrice)} ·{' '}
+                        <span className="text-[#1E5C53] font-semibold">{margin}%</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-3 border-t border-[#E2E5EC] flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onUseInCalculator(item.id)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg transition-colors whitespace-nowrap"
+                    >
+                      <Calculator className="w-3.5 h-3.5" />
+                      Pakai di Kalkulator
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      className="p-2 text-[#525B6B] hover:text-[#141921] border border-[#E2E5EC] rounded-lg hover:bg-[#FAFBFC]"
+                      title="Edit produk"
+                      aria-label="Edit produk"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    {catalog.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteItem(item.id)}
+                        className="p-2 text-[#525B6B] hover:text-red-600 border border-[#E2E5EC] rounded-lg hover:bg-red-50"
+                        title="Hapus produk"
+                        aria-label="Hapus produk"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+        </>
+      )}
+
+      {/* Add / Edit Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45">
+          <div className="bg-white border border-[#E2E5EC] rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display text-lg font-semibold text-[#141921]">
+                {editingId ? 'Edit Produk Katalog' : 'Tambah Produk Baru'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 text-[#525B6B] hover:text-[#141921] rounded-lg"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block font-medium text-[#525B6B] mb-1">Nama Produk</label>
+                  <input
+                    required
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="Misal: Blackout Linen Mocha"
+                    className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">Kode</label>
+                  <input
+                    type="text"
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    className="w-full px-3 py-2 text-sm font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">Kategori</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => {
+                      const cat = e.target.value as ProductCategory;
+                      setForm({
+                        ...form,
+                        category: cat,
+                        unit: cat === 'gorden' || cat === 'vitrase' ? 'meter' : 'm2',
+                      });
+                    }}
+                    className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  >
+                    {(Object.keys(CATEGORY_LABELS) as ProductCategory[]).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {CATEGORY_LABELS[cat]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">Tingkat Cahaya</label>
+                  <select
+                    value={form.opacityLevel}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        opacityLevel: e.target.value as CatalogItem['opacityLevel'],
+                      })
+                    }
+                    className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  >
+                    {['Blackout', 'Dimout', 'Semi-Sheer', 'Sheer', 'Sunscreen', 'Solid'].map(
+                      (lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {(form.category === 'gorden' || form.category === 'vitrase') && (
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">
+                    Lebar Bidang Kain (cm)
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[140, 280].map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setForm({ ...form, fabricWidthCm: w })}
+                        className={`py-2 px-3 rounded-lg border font-mono font-medium ${
+                          form.fabricWidthCm === w
+                            ? 'border-[#1E5C53] bg-[#1E5C53]/8 text-[#1E5C53]'
+                            : 'border-[#E2E5EC] text-[#525B6B]'
+                        }`}
+                      >
+                        {w} cm ({w === 280 ? 'Lebar Besar' : 'Standar'})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">
+                    Harga Modal (Rp / {form.unit === 'm2' ? 'm²' : 'm'})
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={form.costPrice}
+                    onChange={(e) => setForm({ ...form, costPrice: Number(e.target.value) })}
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#525B6B] mb-1">
+                    Harga Jual (Rp / {form.unit === 'm2' ? 'm²' : 'm'})
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={form.sellPrice}
+                    onChange={(e) => setForm({ ...form, sellPrice: Number(e.target.value) })}
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-[#525B6B] mb-1.5">Warna Kain / Slat</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {COLOR_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setForm({ ...form, colorHex: hex })}
+                      className={`w-7 h-7 rounded-full border ${
+                        form.colorHex === hex
+                          ? 'border-[#1E5C53] ring-2 ring-[#1E5C53]/35'
+                          : 'border-[#CBD2DC]'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                      aria-label={`Pilih warna ${hex}`}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={form.colorHex}
+                    onChange={(e) => setForm({ ...form, colorHex: e.target.value })}
+                    className="w-8 h-7 rounded border border-[#CBD2DC] cursor-pointer"
+                    aria-label="Pilih warna kustom"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-[#525B6B] mb-1">Catatan Singkat</label>
+                <input
+                  type="text"
+                  value={form.notes || ''}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Karakter tekstur, rekomendasi ruangan, dll."
+                  className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 text-xs font-medium text-[#525B6B] bg-[#EEF0F4] rounded-lg hover:text-[#141921]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg"
+                >
+                  {editingId ? 'Simpan Perubahan' : 'Tambah ke Katalog'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
