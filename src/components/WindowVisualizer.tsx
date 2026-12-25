@@ -5,6 +5,7 @@ import {
   CurtainStyle,
   FABRIC_PRESETS,
   MountType,
+  VenetianColorCombo,
   WALL_PRESETS,
 } from '../types/gorden';
 
@@ -20,11 +21,21 @@ interface WindowVisualizerProps {
   includeRail: boolean;
   includeBoxCover: boolean;
   slatWidthMm?: number;
+  venetianColorCombo?: VenetianColorCombo;
+  onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
   onChangeFabricColor?: (hex: string | null) => void;
 }
 
 type DayLight = 'siang' | 'sore' | 'malam';
+type VenetianComboPattern = 'blok' | 'selang';
+
+const DEFAULT_VENETIAN_EXTRAS: [string, string, string, string] = [
+  '#E8EEF2',
+  '#8BB8A8',
+  '#52657A',
+  '#C87D65',
+];
 
 function shadeColor(hex: string, percent: number): string {
   const clean = hex.replace('#', '');
@@ -48,6 +59,8 @@ export function WindowVisualizer({
   includeRail,
   includeBoxCover,
   slatWidthMm,
+  venetianColorCombo,
+  onChangeVenetianColorCombo,
   fabricColorOverride,
   onChangeFabricColor,
 }: WindowVisualizerProps) {
@@ -57,12 +70,27 @@ export function WindowVisualizer({
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
   // -90° = tutup kiri/bawah, 0° = bilah lurus terbuka penuh, +90° = tutup kanan/atas
   const [slatTilt, setSlatTilt] = useState(-70);
+  const [localVenetianCombo, setLocalVenetianCombo] =
+    useState<VenetianColorCombo>('standard');
+  const [venetianPattern, setVenetianPattern] = useState<VenetianComboPattern>('blok');
+  const [extraSlatColors, setExtraSlatColors] =
+    useState<[string, string, string, string]>(DEFAULT_VENETIAN_EXTRAS);
+  const [activeSlotIdx, setActiveSlotIdx] = useState(0);
 
   const activeFabricOverride =
     onChangeFabricColor !== undefined ? fabricColorOverride ?? null : localFabricHex;
   const setFabricColor = (hex: string | null) => {
     if (onChangeFabricColor) onChangeFabricColor(hex);
     else setLocalFabricHex(hex);
+  };
+
+  const activeVenetianCombo: VenetianColorCombo =
+    venetianColorCombo !== undefined ? venetianColorCombo : localVenetianCombo;
+  const setVenetianCombo = (combo: VenetianColorCombo) => {
+    if (onChangeVenetianColorCombo) onChangeVenetianColorCombo(combo);
+    else setLocalVenetianCombo(combo);
+    if (combo === 'standard') setActiveSlotIdx(0);
+    else if (combo === 'combo_3' && activeSlotIdx > 2) setActiveSlotIdx(0);
   };
 
   const safeW = Math.max(40, Math.min(600, Number(widthCm) || 180));
@@ -114,8 +142,44 @@ export function WindowVisualizer({
   const sheerHex = sheerProduct?.colorHex || '#F3EFE6';
 
   const isVertical = product.category === 'vertical';
-  const isHorizontalBlind = product.category === 'wooden' || product.category === 'venetian';
+  const isVenetian = product.category === 'venetian';
+  const isHorizontalBlind = product.category === 'wooden' || isVenetian;
   const hasTiltControl = isVertical || isHorizontalBlind;
+
+  // Venetian multi-color slat palette (1, 3, or 5 colors)
+  const venetianColorCount = isVenetian
+    ? activeVenetianCombo === 'combo_5'
+      ? 5
+      : activeVenetianCombo === 'combo_3'
+      ? 3
+      : 1
+    : 1;
+  const slatPalette = Array.from({ length: venetianColorCount }, (_, idx) =>
+    idx === 0 ? baseColor : extraSlatColors[idx - 1]
+  );
+  const safeActiveSlotIdx =
+    isVenetian && activeSlotIdx < slatPalette.length ? activeSlotIdx : 0;
+  const activeSlotColor = slatPalette[safeActiveSlotIdx] || baseColor;
+  const hasCustomExtras = extraSlatColors.some(
+    (c, idx) => c.toLowerCase() !== DEFAULT_VENETIAN_EXTRAS[idx].toLowerCase()
+  );
+
+  const updateActiveSlotColor = (hex: string) => {
+    if (safeActiveSlotIdx === 0) {
+      setFabricColor(hex);
+      return;
+    }
+    setExtraSlatColors((prev) => {
+      const next: [string, string, string, string] = [...prev] as [
+        string,
+        string,
+        string,
+        string
+      ];
+      next[safeActiveSlotIdx - 1] = hex;
+      return next;
+    });
+  };
 
   // Tilt physics: -90° closed (left/down), 0° flat open (edge-on), +90° closed (right/up)
   const tiltRad = (slatTilt * Math.PI) / 180;
@@ -137,8 +201,14 @@ export function WindowVisualizer({
   const slatMid = baseColor;
   const slatDark = shadeColor(baseColor, -30);
   const slatDeep = shadeColor(baseColor, -48);
-  const woodEdge = shadeColor(baseColor, -20);
   const tapeColor = shadeColor(baseColor, -52);
+  const paletteShades = slatPalette.map((hex) => ({
+    hex,
+    light: shadeColor(hex, 26),
+    dark: shadeColor(hex, -30),
+    deep: shadeColor(hex, -48),
+    edge: shadeColor(hex, -20),
+  }));
 
   return (
     <div className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden">
@@ -203,17 +273,21 @@ export function WindowVisualizer({
               <stop offset="58%" stopColor={slatMid} />
               <stop offset="100%" stopColor={slatDark} />
             </linearGradient>
-            {/* Horizontal slat shading depending on tilt direction (down = privacy, up = anti-glare) */}
-            <linearGradient id="slatGradDown" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={slatLight} />
-              <stop offset="55%" stopColor={slatMid} />
-              <stop offset="100%" stopColor={slatDark} />
-            </linearGradient>
-            <linearGradient id="slatGradUp" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={slatDark} />
-              <stop offset="52%" stopColor={slatMid} />
-              <stop offset="100%" stopColor={slatLight} />
-            </linearGradient>
+            {/* Horizontal slat shading per color slot depending on tilt direction (down = privacy, up = anti-glare) */}
+            {paletteShades.map((s, idx) => (
+              <g key={`slat-grad-${idx}`}>
+                <linearGradient id={`slatGradDown-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.light} />
+                  <stop offset="55%" stopColor={s.hex} />
+                  <stop offset="100%" stopColor={s.dark} />
+                </linearGradient>
+                <linearGradient id={`slatGradUp-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.dark} />
+                  <stop offset="52%" stopColor={s.hex} />
+                  <stop offset="100%" stopColor={s.light} />
+                </linearGradient>
+              </g>
+            ))}
             <pattern id="zebraMask" width="16" height="16" patternUnits="userSpaceOnUse">
               <rect width="16" height="8" fill={baseColor} />
               <rect y="8" width="16" height="8" fill="#FFFFFF" fillOpacity={0.22 + openFrac * 0.45} />
@@ -533,13 +607,17 @@ export function WindowVisualizer({
                 // 1.12 overlap factor seals tightly at ±90°.
                 const minEdge = isWood ? 2.1 : 1.3;
                 const slatFaceH = Math.min(innerH, Math.max(minEdge, slatStep * 1.12 * closedFactor));
-                const slatFill =
-                  Math.abs(slatTilt) <= 4
-                    ? woodEdge
-                    : tiltDir < 0
-                    ? 'url(#slatGradDown)'
-                    : 'url(#slatGradUp)';
-                const edgeLipFill = tiltDir < 0 ? slatDeep : slatLight;
+                const getSlatColorIdx = (i: number): number => {
+                  if (!isVenetian || venetianColorCount <= 1) return 0;
+                  if (venetianPattern === 'selang') {
+                    return i % venetianColorCount;
+                  }
+                  // Block pattern matching SharpPoint brochure samples
+                  return Math.min(
+                    venetianColorCount - 1,
+                    Math.floor((i * venetianColorCount) / slatCount)
+                  );
+                };
                 // Cloth string tapes for Wooden (WPS), sleek ladder cords for Venetian
                 const cordPositions =
                   covW > 180 ? [0.16, 0.5, 0.84] : [0.16, 0.84];
@@ -558,6 +636,15 @@ export function WindowVisualizer({
                     )}
                     {/* Rotating horizontal slats */}
                     {Array.from({ length: slatCount }).map((_, i) => {
+                      const cIdx = getSlatColorIdx(i);
+                      const shade = paletteShades[cIdx] || paletteShades[0];
+                      const slatFill =
+                        Math.abs(slatTilt) <= 4
+                          ? shade.edge
+                          : tiltDir < 0
+                          ? `url(#slatGradDown-${cIdx})`
+                          : `url(#slatGradUp-${cIdx})`;
+                      const edgeLipFill = tiltDir < 0 ? shade.deep : shade.light;
                       const cy = startY + i * slatStep + slatStep / 2;
                       const sy = cy - slatFaceH / 2;
                       const lipY = tiltDir < 0 ? sy + slatFaceH - 1 : sy;
@@ -600,7 +687,7 @@ export function WindowVisualizer({
                               y1={cy + (tiltDir < 0 ? -0.4 : 0.4)}
                               x2={covX + covW - 4}
                               y2={cy + (tiltDir < 0 ? -0.4 : 0.4)}
-                              stroke={slatDeep}
+                              stroke={shade.deep}
                               strokeOpacity={0.16}
                               strokeWidth="0.6"
                             />
@@ -650,14 +737,19 @@ export function WindowVisualizer({
                       rx="1.2"
                       fill={isWood ? shadeColor(baseColor, -32) : '#E2E5EC'}
                     />
-                    {/* Bottom rail */}
+                    {/* Bottom rail matched to bottom-most slat color */}
                     <rect
                       x={covX + 1}
                       y={startY + innerH}
                       width={covW - 2}
                       height={isWood ? 6 : 4.5}
                       rx="0.5"
-                      fill={shadeColor(baseColor, -24)}
+                      fill={shadeColor(
+                        isVenetian && venetianColorCount > 1 && venetianPattern === 'blok'
+                          ? slatPalette[slatPalette.length - 1]
+                          : baseColor,
+                        -24
+                      )}
                       stroke={slatDeep}
                       strokeOpacity="0.35"
                       strokeWidth="0.5"
@@ -768,36 +860,125 @@ export function WindowVisualizer({
 
       {/* Controls footer: fabric color, wall swatches & openness */}
       <div className="px-4 py-3 border-t border-[#E2E5EC] bg-[#FAFBFC] space-y-3">
+        {/* Kombinasi Warna Slat (khusus Venetian Blinds) */}
+        {isVenetian && (
+          <div className="pb-2.5 border-b border-[#E2E5EC] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[#525B6B]">
+                Kombinasi Warna Slat
+              </span>
+              <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                {(
+                  [
+                    { id: 'standard', label: '1 Warna' },
+                    { id: 'combo_3', label: '3 Warna' },
+                    { id: 'combo_5', label: '5 Warna' },
+                  ] as { id: VenetianColorCombo; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setVenetianCombo(opt.id)}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      activeVenetianCombo === opt.id
+                        ? 'bg-white text-[#141921] shadow-xs'
+                        : 'text-[#525B6B] hover:text-[#141921]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {venetianColorCount > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {slatPalette.map((hex, idx) => {
+                    const isSelected = safeActiveSlotIdx === idx;
+                    return (
+                      <button
+                        key={`slot-${idx}`}
+                        type="button"
+                        onClick={() => setActiveSlotIdx(idx)}
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors ${
+                          isSelected
+                            ? 'bg-white border-[#1E5C53] text-[#141921] ring-1 ring-[#1E5C53]/30'
+                            : 'bg-white/70 border-[#D4D8E1] text-[#525B6B] hover:border-[#1E5C53]'
+                        }`}
+                        title={`Atur warna slot ${idx + 1}`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                          style={{ backgroundColor: hex }}
+                        />
+                        <span>#{idx + 1}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-md">
+                  {(
+                    [
+                      { id: 'blok', label: 'Blok' },
+                      { id: 'selang', label: 'Selang' },
+                    ] as { id: VenetianComboPattern; label: string }[]
+                  ).map((pat) => (
+                    <button
+                      key={pat.id}
+                      type="button"
+                      onClick={() => setVenetianPattern(pat.id)}
+                      className={`px-2 py-0.5 text-[10.5px] font-medium rounded transition-colors whitespace-nowrap ${
+                        venetianPattern === pat.id
+                          ? 'bg-white text-[#141921] shadow-xs'
+                          : 'text-[#525B6B] hover:text-[#141921]'
+                      }`}
+                    >
+                      {pat.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Warna Kain / Slat */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="text-[11px] font-medium text-[#525B6B]">
-              Warna {isCurtain ? 'Kain Gorden' : 'Bahan / Slat Blinds'}
+              {isVenetian && venetianColorCount > 1
+                ? `Warna Slat #${safeActiveSlotIdx + 1}`
+                : `Warna ${isCurtain ? 'Kain Gorden' : 'Bahan / Slat Blinds'}`}
               <span className="font-mono text-[#141921] ml-1.5 uppercase">
-                {baseColor}
+                {activeSlotColor}
               </span>
             </span>
-            {activeFabricOverride && (
+            {(activeFabricOverride || (isVenetian && hasCustomExtras)) && (
               <button
                 type="button"
-                onClick={() => setFabricColor(null)}
+                onClick={() => {
+                  setFabricColor(null);
+                  if (isVenetian) setExtraSlatColors(DEFAULT_VENETIAN_EXTRAS);
+                }}
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1E5C53] hover:underline"
               >
                 <RotateCcw className="w-3 h-3" />
-                Warna produk
+                Reset warna
               </button>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {FABRIC_PRESETS.map((fabric) => {
-              const selected = baseColor.toLowerCase() === fabric.hex.toLowerCase();
+              const selected = activeSlotColor.toLowerCase() === fabric.hex.toLowerCase();
               return (
                 <button
                   key={fabric.id}
                   type="button"
                   title={fabric.name}
-                  aria-label={`Warna kain ${fabric.name}`}
-                  onClick={() => setFabricColor(fabric.hex)}
+                  aria-label={`Warna ${fabric.name}`}
+                  onClick={() => updateActiveSlotColor(fabric.hex)}
                   className={`w-6 h-6 rounded-full border transition-transform ${
                     selected
                       ? 'border-[#1E5C53] ring-2 ring-[#1E5C53]/35 scale-110'
@@ -808,14 +989,14 @@ export function WindowVisualizer({
               );
             })}
             <label
-              title="Pilih warna kain bebas"
+              title="Pilih warna bebas"
               className="w-6 h-6 rounded-full border border-dashed border-[#94A3B8] overflow-hidden cursor-pointer flex items-center justify-center bg-white hover:border-[#1E5C53]"
             >
               <input
                 type="color"
-                value={baseColor.length === 7 ? baseColor : '#4B5056'}
-                onChange={(e) => setFabricColor(e.target.value)}
-                aria-label="Pilih warna kain kustom"
+                value={activeSlotColor.length === 7 ? activeSlotColor : '#4B5056'}
+                onChange={(e) => updateActiveSlotColor(e.target.value)}
+                aria-label="Pilih warna kustom"
                 className="w-8 h-8 cursor-pointer opacity-100 border-0 p-0 bg-transparent"
               />
             </label>

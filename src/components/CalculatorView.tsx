@@ -2148,6 +2148,14 @@ export function CalculatorView({
                 ? selectedWoodenVariant.slatWidthMm
                 : undefined
             }
+            venetianColorCombo={
+              isVenetianMode ? draft.venetianColorCombo : undefined
+            }
+            onChangeVenetianColorCombo={
+              isVenetianMode
+                ? (combo) => onChangeDraft({ venetianColorCombo: combo })
+                : undefined
+            }
             fabricColorOverride={draft.customFabricColor}
             onChangeFabricColor={(hex) => onChangeDraft({ customFabricColor: hex })}
           />
