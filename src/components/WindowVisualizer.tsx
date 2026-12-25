@@ -104,10 +104,10 @@ export function WindowVisualizer({
 
   const wallAmbient = lightMode === 'malam' ? 0.72 : lightMode === 'sore' ? 0.94 : 1;
 
-  // Curtain open fraction per side (minimum stack 22%)
+  // Curtain open fraction per side (tight gathered stack ~6% per side at 100%)
   const openFrac = openness / 100;
-  const panelW = Math.max(covW * 0.14, (covW / 2) * (1 - openFrac * 0.68));
-  const foldCount = Math.max(4, Math.round((pleatRatio * (panelW / 26)) + 3));
+  const panelW = Math.max(covW * 0.06, (covW / 2) * (1 - openFrac * 0.88));
+  const foldCount = Math.max(3, Math.round(pleatRatio * (panelW / 22) + 2));
   const baseColor = activeFabricOverride || product.colorHex || '#4B5056';
   const darkFold = shadeColor(baseColor, -34);
   const lightFold = shadeColor(baseColor, 24);
@@ -380,11 +380,12 @@ export function WindowVisualizer({
             <g>
               {(() => {
                 const count = Math.max(8, Math.round(covW / 12));
-                const covered = covW * (1 - openFrac * 0.72);
+                const covered = Math.max(10, covW * (1 - openFrac * 0.92));
                 const pitch = covered / count;
                 // Each vane rotates around its center vertical axis.
                 // 1.12 factor creates realistic slight overlap at ±90°.
-                const vaneFaceW = Math.max(2, pitch * 1.12 * closedFactor);
+                const minVaneW = Math.min(2, pitch * 0.8);
+                const vaneFaceW = Math.max(minVaneW, pitch * 1.12 * closedFactor);
                 const vaneFill =
                   Math.abs(slatTilt) <= 4
                     ? slatDeep
@@ -514,7 +515,8 @@ export function WindowVisualizer({
             <g>
               {(() => {
                 const isWood = product.category === 'wooden';
-                const blindH = Math.max(22, covH * (1 - openFrac * 0.75));
+                const minBlindH = isWood ? 11 : 8;
+                const blindH = Math.max(minBlindH, covH * (1 - openFrac * 0.94));
                 const slatStep = isWood
                   ? slatWidthMm === 27
                     ? 6.5
@@ -524,13 +526,13 @@ export function WindowVisualizer({
                   : slatWidthMm === 50
                   ? 8.5
                   : 5.8;
-                const startY = covY + 10;
-                const innerH = Math.max(8, blindH - 4);
-                const slatCount = Math.max(2, Math.floor(innerH / slatStep));
+                const startY = covY + (isWood ? 11 : 9);
+                const innerH = Math.max(3, blindH - 3);
+                const slatCount = Math.max(1, Math.floor(innerH / slatStep));
                 // Horizontal slat thickness reflects cosine/sine rotation:
                 // 1.12 overlap factor seals tightly at ±90°.
                 const minEdge = isWood ? 2.1 : 1.3;
-                const slatFaceH = Math.max(minEdge, slatStep * 1.12 * closedFactor);
+                const slatFaceH = Math.min(innerH, Math.max(minEdge, slatStep * 1.12 * closedFactor));
                 const slatFill =
                   Math.abs(slatTilt) <= 4
                     ? woodEdge
@@ -680,13 +682,15 @@ export function WindowVisualizer({
             /* Roller & Zebra blinds */
             <g>
               {(() => {
-                const dropH = Math.max(16, covH * (1 - openFrac * 0.82));
+                const rollerBaseY = covY + (includeBoxCover ? 13 : 8);
+                const maxDrop = Math.max(12, covH - (includeBoxCover ? 13 : 8));
+                const dropH = Math.max(2, maxDrop * (1 - openFrac * 0.985));
                 const isZebra = product.category === 'zebra';
                 return (
                   <g>
                     <rect
                       x={covX + 1}
-                      y={covY + 8}
+                      y={rollerBaseY}
                       width={covW - 2}
                       height={dropH}
                       fill={isZebra ? 'url(#zebraMask)' : baseColor}
@@ -695,15 +699,23 @@ export function WindowVisualizer({
                     {/* Pull chain */}
                     <line
                       x1={covX + covW - 5}
-                      y1={covY + 8}
+                      y1={rollerBaseY}
                       x2={covX + covW - 5}
-                      y2={covY + Math.min(covH - 12, dropH + 40)}
+                      y2={covY + Math.min(covH - 12, Math.max(38, dropH + 40))}
                       stroke="#9DA4AF"
                       strokeWidth="1.4"
                       strokeDasharray="2 2"
                     />
                     {/* Bottom weight bar */}
-                    <rect x={covX + 1} y={covY + 8 + dropH} width={covW - 2} height="5" fill="#E6E8EC" stroke="#8C939E" strokeWidth="0.6" />
+                    <rect
+                      x={covX + 1}
+                      y={rollerBaseY + dropH}
+                      width={covW - 2}
+                      height="4.5"
+                      fill="#E6E8EC"
+                      stroke="#8C939E"
+                      strokeWidth="0.6"
+                    />
                     {/* Headrail / Cover box */}
                     <rect
                       x={covX - 1}
