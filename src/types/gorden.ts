@@ -211,6 +211,36 @@ export interface WoodenVariant {
   note: string;
 }
 
+/* ---------- SharpPoint Zebra, Venus & Ares Matrix ---------- */
+export type ZebraFamilyId = 'zebra' | 'venus' | 'ares';
+
+export type ZebraSystemId =
+  | 'eco_slim'
+  | 'xl_cover_box'
+  | 'xl_unity_color'
+  | 'cover_box'
+  | 'unity_color'
+  | 'fabric_only';
+
+export interface ZebraSystemSpec {
+  id: ZebraSystemId;
+  name: string;
+  shortName: string;
+  note: string;
+}
+
+export interface ZebraMatrixRow {
+  id: string;
+  family: ZebraFamilyId;
+  series: string;
+  label: string;
+  codes: string[];
+  colorHex: string;
+  opacityLevel: OpacityLevel;
+  isSystemOnly?: boolean;
+  prices: Partial<Record<ZebraSystemId, number>>;
+}
+
 /* ---------- Calculation & Orders ---------- */
 export interface CalculationResult {
   actualAreaM2: number;
@@ -293,6 +323,11 @@ export interface WindowItem {
   woodenUpgradeBox35?: boolean;
   woodenMotorOption?: WoodenMotorOption;
   woodenIncludeMotorInstall?: boolean;
+  // Zebra, Venus & Ares Matrix metadata
+  useZebraMatrix?: boolean;
+  zebraFamily?: ZebraFamilyId;
+  zebraRowId?: string;
+  zebraSystemId?: ZebraSystemId;
   notes: string;
   calc: CalculationResult;
 }

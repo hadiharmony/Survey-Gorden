@@ -25,12 +25,15 @@ import {
   VerticalSystemId,
   WindowItem,
   WoodenMotorOption,
+  ZebraFamilyId,
+  ZebraSystemId,
 } from '../types/gorden';
 import {
   calculateSharpPointRoller,
   calculateSharpPointVenetian,
   calculateSharpPointVertical,
   calculateSharpPointWooden,
+  calculateSharpPointZebra,
   calculateWindowItem,
   formatNumber,
   formatRupiah,
@@ -61,6 +64,13 @@ import {
   WOODEN_ADDONS,
   getWoodenVariant,
 } from '../data/woodenMatrix';
+import {
+  ZEBRA_FAMILIES,
+  getZebraFamily,
+  getZebraMatrixRow,
+  getZebraRowsByFamily,
+  getZebraSystem,
+} from '../data/zebraMatrix';
 import { WindowVisualizer } from './WindowVisualizer';
 import { CatalogSwatch } from './CatalogSwatch';
 
@@ -111,6 +121,11 @@ export interface CalculatorDraft {
   woodenUpgradeBox35: boolean;
   woodenMotorOption: WoodenMotorOption;
   woodenIncludeMotorInstall: boolean;
+  // SharpPoint Zebra, Venus & Ares Blinds fields
+  useZebraMatrix: boolean;
+  zebraFamily: ZebraFamilyId;
+  zebraRowId: string;
+  zebraSystemId: ZebraSystemId;
   customFabricColor?: string | null;
   notes: string;
 }
@@ -239,6 +254,33 @@ export function CalculatorView({
     [draft.woodenVariantId]
   );
 
+  const selectedZebraFamily = useMemo(
+    () => getZebraFamily(draft.zebraFamily),
+    [draft.zebraFamily]
+  );
+
+  const zebraRowsInFamily = useMemo(
+    () => getZebraRowsByFamily(draft.zebraFamily),
+    [draft.zebraFamily]
+  );
+
+  const selectedZebraRow = useMemo(() => {
+    const r = getZebraMatrixRow(draft.zebraRowId);
+    return r.family === draft.zebraFamily
+      ? r
+      : getZebraMatrixRow(selectedZebraFamily.defaultRowId);
+  }, [draft.zebraRowId, draft.zebraFamily, selectedZebraFamily.defaultRowId]);
+
+  const effectiveZebraSystemId: ZebraSystemId =
+    selectedZebraRow.prices[draft.zebraSystemId] !== undefined
+      ? draft.zebraSystemId
+      : selectedZebraFamily.defaultSystemId;
+
+  const selectedZebraSystem = useMemo(
+    () => getZebraSystem(draft.zebraFamily, effectiveZebraSystemId),
+    [draft.zebraFamily, effectiveZebraSystemId]
+  );
+
   const isRollerMode = draft.useRollerMatrix;
   const isVerticalMode = !draft.useRollerMatrix && draft.useVerticalMatrix;
   const isVenetianMode =
@@ -248,8 +290,14 @@ export function CalculatorView({
     !draft.useVerticalMatrix &&
     !draft.useVenetianMatrix &&
     draft.useWoodenMatrix;
+  const isZebraMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    draft.useZebraMatrix;
   const isAnyMatrixMode =
-    isRollerMode || isVerticalMode || isVenetianMode || isWoodenMode;
+    isRollerMode || isVerticalMode || isVenetianMode || isWoodenMode || isZebraMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -342,18 +390,37 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isZebraMode) {
+      const rawPrice = selectedZebraRow.prices[effectiveZebraSystemId] || 0;
+      return {
+        id: selectedZebraRow.id,
+        code: selectedZebraRow.codes[0] || selectedZebraFamily.shortName.toUpperCase(),
+        name: `SharpPoint ${selectedZebraFamily.name} ${selectedZebraRow.series}`,
+        category: 'zebra',
+        unit: 'm2',
+        costPrice: applyDiscount(rawPrice, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(rawPrice, settings.rollerClientDiscountPct),
+        colorHex: selectedZebraRow.colorHex,
+        opacityLevel: selectedZebraRow.opacityLevel,
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
     isVerticalMode,
     isVenetianMode,
     isWoodenMode,
+    isZebraMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
     selectedVenetianVariant,
     selectedVenetianGroup.shortName,
     selectedWoodenVariant,
+    selectedZebraFamily,
+    selectedZebraRow,
+    effectiveZebraSystemId,
     draft.rollerFabricCode,
     draft.rollerSystemId,
     draft.verticalFabricCode,
@@ -425,6 +492,18 @@ export function CalculatorView({
         settings,
       });
     }
+    if (isZebraMode) {
+      return calculateSharpPointZebra({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        row: selectedZebraRow,
+        systemId: effectiveZebraSystemId,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
     return calculateWindowItem({
       widthCm: draft.widthCm,
       heightCm: draft.heightCm,
@@ -446,11 +525,14 @@ export function CalculatorView({
     isVerticalMode,
     isVenetianMode,
     isWoodenMode,
+    isZebraMode,
     selectedProduct,
     selectedRollerRow,
     selectedVerticalRow,
     selectedVenetianVariant,
     selectedWoodenVariant,
+    selectedZebraRow,
+    effectiveZebraSystemId,
     selectedSheer,
     settings,
   ]);
@@ -481,6 +563,9 @@ export function CalculatorView({
         : '';
     const venetianProductName = `SharpPoint Venetian ${selectedVenetianGroup.shortName} (${selectedVenetianVariant.slatName}${venetianComboSuffix})`;
     const woodenProductName = `SharpPoint Wooden ${selectedWoodenVariant.slatName} (${selectedWoodenVariant.systemLabel})`;
+    const zebraProductName = selectedZebraRow.isSystemOnly
+      ? `SharpPoint ${selectedZebraFamily.name} System Only · ${selectedZebraSystem.shortName}`
+      : `SharpPoint ${selectedZebraFamily.name} ${selectedZebraRow.series} · ${selectedZebraSystem.shortName}`;
 
     const windowItem: WindowItem = {
       id: draft.editingWindowId || `win-${Date.now()}`,
@@ -497,6 +582,8 @@ export function CalculatorView({
         ? selectedVenetianVariant.id
         : isWoodenMode
         ? selectedWoodenVariant.id
+        : isZebraMode
+        ? selectedZebraRow.id
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -506,6 +593,8 @@ export function CalculatorView({
         ? venetianProductName
         : isWoodenMode
         ? woodenProductName
+        : isZebraMode
+        ? zebraProductName
         : selectedProduct.name,
       category: isRollerMode
         ? 'roller'
@@ -515,6 +604,8 @@ export function CalculatorView({
         ? 'venetian'
         : isWoodenMode
         ? 'wooden'
+        : isZebraMode
+        ? 'zebra'
         : selectedProduct.category,
       colorHexSnapshot:
         draft.customFabricColor ||
@@ -526,6 +617,8 @@ export function CalculatorView({
           ? selectedVenetianVariant.colorHex
           : isWoodenMode
           ? selectedWoodenVariant.colorHex
+          : isZebraMode
+          ? selectedZebraRow.colorHex
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
@@ -549,6 +642,8 @@ export function CalculatorView({
           : undefined,
       includeBoxCover: isRollerMode
         ? draft.rollerSystemId === 'cover_box'
+        : isZebraMode
+        ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
         : isVerticalMode || isVenetianMode || isWoodenMode
         ? false
         : isBoxAllowed
@@ -581,6 +676,10 @@ export function CalculatorView({
       woodenUpgradeBox35: isWoodenMode ? draft.woodenUpgradeBox35 : undefined,
       woodenMotorOption: isWoodenMode ? draft.woodenMotorOption : undefined,
       woodenIncludeMotorInstall: isWoodenMode ? draft.woodenIncludeMotorInstall : undefined,
+      useZebraMatrix: isZebraMode,
+      zebraFamily: isZebraMode ? draft.zebraFamily : undefined,
+      zebraRowId: isZebraMode ? selectedZebraRow.id : undefined,
+      zebraSystemId: isZebraMode ? effectiveZebraSystemId : undefined,
       notes: draft.notes.trim(),
       calc,
     };
@@ -855,6 +954,7 @@ export function CalculatorView({
                       useVerticalMatrix: false,
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
+                      useZebraMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -874,6 +974,7 @@ export function CalculatorView({
                       useVerticalMatrix: false,
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
+                      useZebraMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -893,6 +994,7 @@ export function CalculatorView({
                       useVerticalMatrix: true,
                       useVenetianMatrix: false,
                       useWoodenMatrix: false,
+                      useZebraMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -912,6 +1014,7 @@ export function CalculatorView({
                       useVerticalMatrix: false,
                       useVenetianMatrix: true,
                       useWoodenMatrix: false,
+                      useZebraMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -931,6 +1034,7 @@ export function CalculatorView({
                       useVerticalMatrix: false,
                       useVenetianMatrix: false,
                       useWoodenMatrix: true,
+                      useZebraMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -941,6 +1045,26 @@ export function CalculatorView({
                   }`}
                 >
                   Wooden
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isZebraMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Zebra
                 </button>
               </div>
             </div>
@@ -1865,6 +1989,169 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+            ) : isZebraMode ? (
+              <div className="space-y-4">
+                {/* Family Selector: Zebra / Venus / Ares */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-2">
+                    Tipe Produk (SharpPoint Zebra, Venus &amp; Ares)
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {ZEBRA_FAMILIES.map((fam) => {
+                      const active = fam.id === draft.zebraFamily;
+                      return (
+                        <button
+                          key={fam.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeDraft({
+                              zebraFamily: fam.id,
+                              zebraRowId: fam.defaultRowId,
+                              zebraSystemId: fam.defaultSystemId,
+                              customFabricColor: null,
+                            })
+                          }
+                          className={`p-2.5 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/6'
+                              : 'border-[#E2E5EC] hover:border-[#C2C8D4]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141921]">
+                              <span
+                                className="w-2.5 h-2.5 rounded-xs border border-black/15 shrink-0"
+                                style={{ backgroundColor: fam.accentHex }}
+                              />
+                              {fam.shortName}
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
+                          </div>
+                          <div className="text-[10px] text-[#525B6B] mt-0.5">
+                            {fam.name}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Series Selector */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-2">
+                    Pilih Seri / Bahan ({selectedZebraFamily.name})
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
+                    {zebraRowsInFamily.map((row) => {
+                      const active = row.id === selectedZebraRow.id;
+                      const previewSysId =
+                        row.prices[effectiveZebraSystemId] !== undefined
+                          ? effectiveZebraSystemId
+                          : selectedZebraFamily.defaultSystemId;
+                      const rawPrice = row.prices[previewSysId] || 0;
+                      const sellPrice = applyDiscount(rawPrice, settings.rollerClientDiscountPct);
+                      return (
+                        <button
+                          key={row.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeDraft({
+                              zebraRowId: row.id,
+                              zebraSystemId:
+                                row.prices[draft.zebraSystemId] !== undefined
+                                  ? draft.zebraSystemId
+                                  : selectedZebraFamily.defaultSystemId,
+                              customFabricColor: null,
+                            })
+                          }
+                          className={`p-2.5 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/6'
+                              : 'border-[#E2E5EC] hover:border-[#C2C8D4]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141921] truncate">
+                              <span
+                                className="w-2.5 h-2.5 rounded-xs border border-black/15 shrink-0"
+                                style={{ backgroundColor: row.colorHex }}
+                              />
+                              <span className="truncate">{row.series}</span>
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 mt-1">
+                            <span className="text-[10px] text-[#525B6B]">
+                              {row.isSystemOnly ? 'Per meter lebar' : row.opacityLevel}
+                            </span>
+                            <span className="font-mono text-[11px] font-medium text-[#141921] tabular-nums">
+                              {formatRupiah(sellPrice)}
+                              <span className="text-[#525B6B] font-normal">
+                                {row.isSystemOnly ? '/m¹' : '/m²'}
+                              </span>
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* System Selector */}
+                <div>
+                  <span className="block text-xs font-medium text-[#525B6B] mb-2">
+                    Sistem Box / Finishing ({selectedZebraFamily.name})
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {selectedZebraFamily.systems.map((sys) => {
+                      const raw = selectedZebraRow.prices[sys.id];
+                      if (!raw) return null;
+                      const active = sys.id === effectiveZebraSystemId;
+                      const sellPrice = applyDiscount(raw, settings.rollerClientDiscountPct);
+                      return (
+                        <button
+                          key={sys.id}
+                          type="button"
+                          onClick={() => onChangeDraft({ zebraSystemId: sys.id })}
+                          className={`p-2.5 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'border-[#1E5C53] bg-[#1E5C53]/6'
+                              : 'border-[#E2E5EC] hover:border-[#C2C8D4]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#141921]">
+                              {sys.name}
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
+                          </div>
+                          <div className="font-mono text-[11px] font-medium text-[#141921] tabular-nums mt-0.5">
+                            {formatRupiah(sellPrice)}
+                            <span className="text-[#525B6B] font-normal">
+                              {selectedZebraRow.isSystemOnly ? '/m¹' : '/m²'}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-[#525B6B] mt-0.5 leading-snug">
+                            {sys.note}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Zebra/Venus/Ares Warnings */}
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -2137,6 +2424,8 @@ export function CalculatorView({
             includeBoxCover={
               isRollerMode
                 ? draft.rollerSystemId === 'cover_box'
+                : isZebraMode
+                ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
                 : isVerticalMode || isVenetianMode || isWoodenMode
                 ? false
                 : draft.includeBoxCover
@@ -2148,6 +2437,7 @@ export function CalculatorView({
                 ? selectedWoodenVariant.slatWidthMm
                 : undefined
             }
+            zebraFamily={isZebraMode ? draft.zebraFamily : undefined}
             venetianColorCombo={
               isVenetianMode ? draft.venetianColorCombo : undefined
             }
@@ -2188,6 +2478,8 @@ export function CalculatorView({
                     ? 'Venetian Blinds'
                     : isWoodenMode
                     ? 'Wooden Blinds (WPS)'
+                    : isZebraMode
+                    ? selectedZebraFamily.name
                     : 'Material Blinds'}{' '}
                   ({formatNumber(calc.billingQty, isCurtain ? 1 : 2)}{' '}
                   {isCurtain
@@ -2202,6 +2494,8 @@ export function CalculatorView({
                     ? 'mL'
                     : isVerticalMode && draft.verticalSystemId === 'fabric_only'
                     ? 'mT'
+                    : isZebraMode && selectedZebraRow.isSystemOnly
+                    ? 'mL'
                     : 'm²'}
                   )
                 </span>

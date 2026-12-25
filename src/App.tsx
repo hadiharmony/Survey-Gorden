@@ -23,6 +23,8 @@ import {
   VerticalSlatSize,
   VerticalSystemId,
   WindowItem,
+  ZebraFamilyId,
+  ZebraSystemId,
 } from './types/gorden';
 import { createSeedState } from './data/seedData';
 import { generateProjectCode } from './utils/calculator';
@@ -81,6 +83,10 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     woodenUpgradeBox35: false,
     woodenMotorOption: 'none',
     woodenIncludeMotorInstall: true,
+    useZebraMatrix: false,
+    zebraFamily: 'zebra',
+    zebraRowId: 'zb-78',
+    zebraSystemId: 'xl_cover_box',
     customFabricColor: null,
     notes: '',
   };
@@ -282,6 +288,10 @@ export default function App() {
       woodenUpgradeBox35: Boolean(w.woodenUpgradeBox35),
       woodenMotorOption: w.woodenMotorOption || 'none',
       woodenIncludeMotorInstall: Boolean(w.woodenIncludeMotorInstall ?? true),
+      useZebraMatrix: Boolean(w.useZebraMatrix),
+      zebraFamily: w.zebraFamily || 'zebra',
+      zebraRowId: w.zebraRowId || 'zb-78',
+      zebraSystemId: w.zebraSystemId || 'xl_cover_box',
       customFabricColor: w.colorHexSnapshot || null,
       notes: w.notes || '',
     });
@@ -450,6 +460,7 @@ export default function App() {
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
+                useZebraMatrix: false,
                 productId: itemId,
                 customFabricColor: null,
               }));
@@ -463,6 +474,7 @@ export default function App() {
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
+                useZebraMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: fabricCode || '',
@@ -484,6 +496,7 @@ export default function App() {
                 useVerticalMatrix: true,
                 useVenetianMatrix: false,
                 useWoodenMatrix: false,
+                useZebraMatrix: false,
                 verticalRowId: rowId,
                 verticalSystemId: systemId,
                 verticalSlatSize: slatSize,
@@ -501,6 +514,7 @@ export default function App() {
                 useVerticalMatrix: false,
                 useVenetianMatrix: true,
                 useWoodenMatrix: false,
+                useZebraMatrix: false,
                 venetianVariantId: variantId,
                 venetianColorCombo: colorCombo,
                 customFabricColor: null,
@@ -516,6 +530,7 @@ export default function App() {
                 useVerticalMatrix: false,
                 useVenetianMatrix: false,
                 useWoodenMatrix: true,
+                useZebraMatrix: false,
                 woodenVariantId: variantId,
                 woodenUpgradeBox35: false,
                 customFabricColor: null,
@@ -523,6 +538,27 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('Varian SharpPoint Wooden (WPS) dimuat ke kalkulator.');
+            }}
+            onPickZebraMatrix={(
+              family: ZebraFamilyId,
+              rowId: string,
+              systemId: ZebraSystemId
+            ) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: true,
+                zebraFamily: family,
+                zebraRowId: rowId,
+                zebraSystemId: systemId,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('Kombinasi SharpPoint Zebra/Venus/Ares dimuat ke kalkulator.');
             }}
           />
         )}

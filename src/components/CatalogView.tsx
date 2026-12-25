@@ -9,6 +9,8 @@ import {
   VenetianColorCombo,
   VerticalSlatSize,
   VerticalSystemId,
+  ZebraFamilyId,
+  ZebraSystemId,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
@@ -17,6 +19,7 @@ import { RollerMatrixView } from './RollerMatrixView';
 import { VerticalMatrixView } from './VerticalMatrixView';
 import { VenetianMatrixView } from './VenetianMatrixView';
 import { WoodenMatrixView } from './WoodenMatrixView';
+import { ZebraMatrixView } from './ZebraMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -33,6 +36,7 @@ interface CatalogViewProps {
   ) => void;
   onPickVenetianMatrix: (variantId: string, colorCombo: VenetianColorCombo) => void;
   onPickWoodenMatrix: (variantId: string) => void;
+  onPickZebraMatrix: (family: ZebraFamilyId, rowId: string, systemId: ZebraSystemId) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -72,9 +76,10 @@ export function CatalogView({
   onPickVerticalMatrix,
   onPickVenetianMatrix,
   onPickWoodenMatrix,
+  onPickZebraMatrix,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
-    'umum' | 'sharppoint' | 'vertical' | 'venetian' | 'wooden'
+    'umum' | 'sharppoint' | 'vertical' | 'venetian' | 'wooden' | 'zebra'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -150,7 +155,7 @@ export function CatalogView({
               Katalog Kain &amp; Blinds
             </h1>
             <p className="text-sm text-slate-200 mt-1 max-w-xl">
-              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian &amp; Wooden Blinds beserta katalog kain umum dalam satu tempat.
+              Matriks pricelist resmi SharpPoint Roller, Vertical, Venetian, Wooden &amp; Zebra/Venus/Ares Blinds beserta katalog kain umum dalam satu tempat.
             </p>
           </div>
           {catalogMode === 'umum' && (
@@ -214,6 +219,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('zebra')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'zebra'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Zebra / Venus / Ares
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -233,6 +249,8 @@ export function CatalogView({
         <VenetianMatrixView settings={settings} onPickVariant={onPickVenetianMatrix} />
       ) : catalogMode === 'wooden' ? (
         <WoodenMatrixView settings={settings} onPickVariant={onPickWoodenMatrix} />
+      ) : catalogMode === 'zebra' ? (
+        <ZebraMatrixView settings={settings} onPickCell={onPickZebraMatrix} />
       ) : (
         <>
           {/* Category filter bar */}

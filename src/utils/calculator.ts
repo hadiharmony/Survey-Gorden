@@ -17,6 +17,8 @@ import {
   VerticalSystemId,
   WoodenMotorOption,
   WoodenVariant,
+  ZebraMatrixRow,
+  ZebraSystemId,
 } from '../types/gorden';
 import {
   SHARPPOINT_SYSTEMS,
@@ -26,6 +28,7 @@ import {
 import { VERTICAL_ADDONS, getVerticalSystem } from '../data/verticalMatrix';
 import { VENETIAN_ADDONS, getVenetianGroup } from '../data/venetianMatrix';
 import { WOODEN_ADDONS } from '../data/woodenMatrix';
+import { ZEBRA_ADDONS, getZebraFamily, getZebraSystem } from '../data/zebraMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -760,6 +763,102 @@ export function calculateSharpPointWooden(input: {
     addonsSell,
     addonsCost,
     addonsLabel: addonTags.join(', '),
+    installSell,
+    installCost,
+    breakdownText,
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
+export function calculateSharpPointZebra(input: {
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  row: ZebraMatrixRow;
+  systemId: ZebraSystemId;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const wCm = Math.max(10, Number(input.widthCm) || 100);
+  const hCm = Math.max(10, Number(input.heightCm) || 100);
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const wM = wCm / 100;
+  const hM = hCm / 100;
+  const actualAreaM2 = wM * hM * qty;
+
+  const fam = getZebraFamily(input.row.family);
+  const validSystemId: ZebraSystemId =
+    input.row.prices[input.systemId] !== undefined
+      ? input.systemId
+      : fam.defaultSystemId;
+  const sys = getZebraSystem(input.row.family, validSystemId);
+  const rawPrice = input.row.prices[validSystemId] || 0;
+
+  const sellUnit = applyDiscount(rawPrice, input.settings.rollerClientDiscountPct);
+  const costUnit = applyDiscount(rawPrice, input.settings.rollerDealerDiscountPct);
+
+  const warnings: string[] = [];
+  let billingQty = 0;
+  let breakdownText = '';
+
+  if (input.row.isSystemOnly) {
+    // Footnote 3: System only min L 1.60 m (tinggi rantai maks. 2.00 m), billed per m¹ lebar
+    const effW = Math.max(ZEBRA_ADDONS.systemOnlyMinWidthM, wM);
+    billingQty = Math.round(effW * qty * 100) / 100;
+    breakdownText = `${fam.name} System Only · ${sys.shortName} · ${formatNumber(billingQty, 2)} m¹ (min. L 1,60 m)`;
+    if (hM > ZEBRA_ADDONS.systemOnlyMaxChainM) {
+      warnings.push(
+        `Tinggi ${hCm} cm melebihi batas maksimal tinggi rantai System Only (200 cm).`
+      );
+    }
+  } else if (validSystemId === 'fabric_only') {
+    // Footnote 4: Fabric only min order L 1.00 x T 1.60 = 1.6 m²
+    const effW = Math.max(ZEBRA_ADDONS.fabricOnlyMinWidthM, wM);
+    const effH = Math.max(ZEBRA_ADDONS.fabricOnlyMinHeightM, hM);
+    billingQty = Math.round(effW * effH * qty * 100) / 100;
+    breakdownText = `${fam.name} ${input.row.series} · Fabric Only Double Side · ${formatNumber(billingQty, 2)} m² (min. 1,00×1,60 m)`;
+  } else {
+    // Footnote 1: Set komplit min L 1.00 x T 1.00 = 1.00 m²
+    const effW = Math.max(ZEBRA_ADDONS.minOrderWidthM, wM);
+    const effH = Math.max(ZEBRA_ADDONS.minOrderHeightM, hM);
+    billingQty = Math.round(effW * effH * qty * 100) / 100;
+    breakdownText = `${fam.name} ${input.row.series} · ${sys.shortName} · ${formatNumber(billingQty, 2)} m²`;
+  }
+
+  const materialSell = Math.round(billingQty * sellUnit);
+  const materialCost = Math.round(billingQty * costUnit);
+
+  let installSell = 0;
+  let installCost = 0;
+  if (input.includeInstall) {
+    if (input.installMode === 'per_m2') {
+      const installArea = Math.max(ZEBRA_ADDONS.installMinM2, actualAreaM2);
+      installSell = Math.round(installArea * ZEBRA_ADDONS.installRatePerM2Netto);
+      installCost = Math.round(installSell * 0.75);
+    } else {
+      installSell = input.settings.installFeePerUnit * qty;
+      installCost = input.settings.installCostPerUnit * qty;
+    }
+  }
+
+  return finalizeResult({
+    actualAreaM2,
+    billingQty,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: 0,
+    railMetersSheer: 0,
+    ringsOrHooks: 0,
+    bracketsCount: Math.max(2, Math.ceil(wM) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: 0,
+    railCost: 0,
+    sewingSell: 0,
+    sewingCost: 0,
     installSell,
     installCost,
     breakdownText,

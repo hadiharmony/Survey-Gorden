@@ -7,6 +7,7 @@ import {
   MountType,
   VenetianColorCombo,
   WALL_PRESETS,
+  ZebraFamilyId,
 } from '../types/gorden';
 
 interface WindowVisualizerProps {
@@ -21,6 +22,7 @@ interface WindowVisualizerProps {
   includeRail: boolean;
   includeBoxCover: boolean;
   slatWidthMm?: number;
+  zebraFamily?: ZebraFamilyId;
   venetianColorCombo?: VenetianColorCombo;
   onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
@@ -59,6 +61,7 @@ export function WindowVisualizer({
   includeRail,
   includeBoxCover,
   slatWidthMm,
+  zebraFamily,
   venetianColorCombo,
   onChangeVenetianColorCombo,
   fabricColorOverride,
@@ -70,6 +73,8 @@ export function WindowVisualizer({
   const [openness, setOpenness] = useState(35); // 0 = tertutup penuh, 100 = terbuka penuh
   // -90° = tutup kiri/bawah, 0° = bilah lurus terbuka penuh, +90° = tutup kanan/atas
   const [slatTilt, setSlatTilt] = useState(-70);
+  // 0 = kain tertutup rapat, 100 = posisi terbuka (sheer / lipat) khusus Zebra/Venus/Ares
+  const [fabricOpen, setFabricOpen] = useState(55);
   const [localVenetianCombo, setLocalVenetianCombo] =
     useState<VenetianColorCombo>('standard');
   const [venetianPattern, setVenetianPattern] = useState<VenetianComboPattern>('blok');
@@ -143,8 +148,33 @@ export function WindowVisualizer({
 
   const isVertical = product.category === 'vertical';
   const isVenetian = product.category === 'venetian';
+  const isZebraCategory = product.category === 'zebra';
   const isHorizontalBlind = product.category === 'wooden' || isVenetian;
   const hasTiltControl = isVertical || isHorizontalBlind;
+  const effectiveZebraFamily: ZebraFamilyId =
+    zebraFamily ||
+    (product.name.toLowerCase().includes('venus')
+      ? 'venus'
+      : product.name.toLowerCase().includes('ares')
+      ? 'ares'
+      : 'zebra');
+  const fabricOpenFrac = fabricOpen / 100;
+  const zebraMechanismLabel =
+    effectiveZebraFamily === 'venus'
+      ? 'Putar Bilah Sheer Venus'
+      : effectiveZebraFamily === 'ares'
+      ? 'Lipat Panel Ares'
+      : 'Geser Lapisan Zebra';
+  const zebraStatusLabel =
+    fabricOpen <= 10
+      ? 'Posisi Tertutup'
+      : fabricOpen >= 90
+      ? effectiveZebraFamily === 'ares'
+        ? 'Posisi Terbuka'
+        : 'Terbuka Sheer'
+      : effectiveZebraFamily === 'ares'
+      ? 'Setengah Lipat'
+      : 'Semi Terang';
 
   // Venetian multi-color slat palette (1, 3, or 5 colors)
   const venetianColorCount = isVenetian
@@ -288,12 +318,31 @@ export function WindowVisualizer({
                 </linearGradient>
               </g>
             ))}
-            <pattern id="zebraMask" width="16" height="16" patternUnits="userSpaceOnUse">
-              <rect width="16" height="8" fill={baseColor} />
-              <rect y="8" width="16" height="8" fill="#FFFFFF" fillOpacity={0.22 + openFrac * 0.45} />
+            {/* Soft curved shading for Venus sheer vanes & Ares folded panels */}
+            <linearGradient id="venusVaneGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={slatLight} stopOpacity="0.96" />
+              <stop offset="52%" stopColor={baseColor} stopOpacity="0.94" />
+              <stop offset="100%" stopColor={slatDark} stopOpacity="0.88" />
+            </linearGradient>
+            <linearGradient id="aresPanelGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={slatLight} />
+              <stop offset="68%" stopColor={baseColor} />
+              <stop offset="100%" stopColor={slatDark} />
+            </linearGradient>
+            <pattern id="zebraSheerMesh" width="6" height="6" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="3" x2="6" y2="3" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="0.7" />
+              <line x1="3" y1="0" x2="3" y2="6" stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth="0.5" />
             </pattern>
             <clipPath id="winGlassClip">
               <rect x={winX + 4} y={winY + 4} width={winW - 8} height={winH - 8} />
+            </clipPath>
+            <clipPath id="rollerDropClip">
+              <rect
+                x={covX + 1}
+                y={covY + (includeBoxCover ? 13 : 8)}
+                width={Math.max(1, covW - 2)}
+                height={Math.max(2, Math.max(12, covH - (includeBoxCover ? 13 : 8)) * (1 - openFrac * 0.985))}
+              />
             </clipPath>
           </defs>
 
@@ -771,23 +820,241 @@ export function WindowVisualizer({
               })()}
             </g>
           ) : (
-            /* Roller & Zebra blinds */
+            /* Roller & Zebra / Venus / Ares blinds */
             <g>
               {(() => {
                 const rollerBaseY = covY + (includeBoxCover ? 13 : 8);
                 const maxDrop = Math.max(12, covH - (includeBoxCover ? 13 : 8));
                 const dropH = Math.max(2, maxDrop * (1 - openFrac * 0.985));
                 const isZebra = product.category === 'zebra';
+                const solidOpacity = product.opacityLevel === 'Sunscreen' ? 0.84 : 0.96;
                 return (
                   <g>
-                    <rect
-                      x={covX + 1}
-                      y={rollerBaseY}
-                      width={covW - 2}
-                      height={dropH}
-                      fill={isZebra ? 'url(#zebraMask)' : baseColor}
-                      opacity={product.opacityLevel === 'Sunscreen' ? 0.82 : 0.96}
-                    />
+                    {!isZebra ? (
+                      <rect
+                        x={covX + 1}
+                        y={rollerBaseY}
+                        width={covW - 2}
+                        height={dropH}
+                        fill={baseColor}
+                        opacity={product.opacityLevel === 'Sunscreen' ? 0.82 : 0.96}
+                      />
+                    ) : effectiveZebraFamily === 'zebra' ? (
+                      /* Dual-layer Zebra sliding alignment mechanism */
+                      <g clipPath="url(#rollerDropClip)">
+                        {(() => {
+                          const band = 11;
+                          const period = band * 2;
+                          const rowCount = Math.ceil(dropH / period) + 3;
+                          const frontOffsetY = (1 - fabricOpenFrac) * band;
+                          return (
+                            <>
+                              {/* Subtle sheer veil backing visible when aligned */}
+                              <rect
+                                x={covX + 1}
+                                y={rollerBaseY}
+                                width={covW - 2}
+                                height={dropH}
+                                fill="url(#zebraSheerMesh)"
+                              />
+                              {/* Rear layer solid stripes (stationary) */}
+                              {Array.from({ length: rowCount }).map((_, i) => (
+                                <rect
+                                  key={`zb-back-${i}`}
+                                  x={covX + 1}
+                                  y={rollerBaseY + (i - 1) * period}
+                                  width={covW - 2}
+                                  height={band}
+                                  fill={shadeColor(baseColor, -10)}
+                                  fillOpacity={solidOpacity * 0.92}
+                                />
+                              ))}
+                              {/* Front layer sliding solid stripes */}
+                              {Array.from({ length: rowCount }).map((_, i) => (
+                                <g key={`zb-front-${i}`}>
+                                  <rect
+                                    x={covX + 1}
+                                    y={rollerBaseY + (i - 1) * period + frontOffsetY}
+                                    width={covW - 2}
+                                    height={band}
+                                    fill={baseColor}
+                                    fillOpacity={solidOpacity}
+                                  />
+                                  <line
+                                    x1={covX + 1}
+                                    y1={rollerBaseY + (i - 1) * period + frontOffsetY + band}
+                                    x2={covX + covW - 1}
+                                    y2={rollerBaseY + (i - 1) * period + frontOffsetY + band}
+                                    stroke={slatDeep}
+                                    strokeOpacity={0.28}
+                                    strokeWidth="0.7"
+                                  />
+                                </g>
+                              ))}
+                            </>
+                          );
+                        })()}
+                      </g>
+                    ) : effectiveZebraFamily === 'venus' ? (
+                      /* Triple-layer Venus sheer horizontal vane tilting mechanism */
+                      <g clipPath="url(#rollerDropClip)">
+                        {(() => {
+                          const step = 18;
+                          const count = Math.ceil(dropH / step) + 1;
+                          const vaneH = Math.max(2.6, step * (0.98 - fabricOpenFrac * 0.8));
+                          const veilOpacity = 0.4 - fabricOpenFrac * 0.22;
+                          return (
+                            <>
+                              {/* Outer & inner sheer veil */}
+                              <rect
+                                x={covX + 1}
+                                y={rollerBaseY}
+                                width={covW - 2}
+                                height={dropH}
+                                fill="#FFFFFF"
+                                fillOpacity={veilOpacity}
+                              />
+                              <rect
+                                x={covX + 1}
+                                y={rollerBaseY}
+                                width={covW - 2}
+                                height={dropH}
+                                fill="url(#zebraSheerMesh)"
+                                opacity={0.45}
+                              />
+                              {/* Tilting suspended fabric vanes */}
+                              {Array.from({ length: count }).map((_, i) => {
+                                const cy = rollerBaseY + i * step + step / 2;
+                                const vy = cy - vaneH / 2;
+                                return (
+                                  <g key={`vn-vane-${i}`}>
+                                    <rect
+                                      x={covX + 1}
+                                      y={vy}
+                                      width={covW - 2}
+                                      height={vaneH}
+                                      fill="url(#venusVaneGrad)"
+                                      opacity={0.94}
+                                    />
+                                    <line
+                                      x1={covX + 1}
+                                      y1={vy + vaneH}
+                                      x2={covX + covW - 1}
+                                      y2={vy + vaneH}
+                                      stroke={slatDark}
+                                      strokeOpacity={0.32}
+                                      strokeWidth="0.7"
+                                    />
+                                  </g>
+                                );
+                              })}
+                            </>
+                          );
+                        })()}
+                      </g>
+                    ) : (
+                      /* Ares Blinds folded horizontal panel mechanism (Posisi Tertutup -> Posisi Terbuka) */
+                      <g clipPath="url(#rollerDropClip)">
+                        {(() => {
+                          const panelStep = 28;
+                          const count = Math.ceil(dropH / panelStep) + 1;
+                          const panelH = Math.max(
+                            7.5,
+                            panelStep * (0.95 - fabricOpenFrac * 0.62)
+                          );
+                          const sheerOpacity = 0.28 - fabricOpenFrac * 0.14;
+                          return (
+                            <>
+                              {/* Sheer backing visible when Ares panels fold open */}
+                              <rect
+                                x={covX + 1}
+                                y={rollerBaseY}
+                                width={covW - 2}
+                                height={dropH}
+                                fill="#FFFFFF"
+                                fillOpacity={sheerOpacity}
+                              />
+                              <rect
+                                x={covX + 1}
+                                y={rollerBaseY}
+                                width={covW - 2}
+                                height={dropH}
+                                fill="url(#zebraSheerMesh)"
+                                opacity={0.5}
+                              />
+                              {/* Side lift cords */}
+                              <line
+                                x1={covX + covW * 0.14}
+                                y1={rollerBaseY}
+                                x2={covX + covW * 0.14}
+                                y2={rollerBaseY + dropH}
+                                stroke="#E2E5EC"
+                                strokeWidth="1"
+                                strokeOpacity="0.6"
+                              />
+                              <line
+                                x1={covX + covW * 0.86}
+                                y1={rollerBaseY}
+                                x2={covX + covW * 0.86}
+                                y2={rollerBaseY + dropH}
+                                stroke="#E2E5EC"
+                                strokeWidth="1"
+                                strokeOpacity="0.6"
+                              />
+                              {/* Folding / tilting horizontal fabric panels */}
+                              {Array.from({ length: count }).map((_, i) => {
+                                const py = rollerBaseY + i * panelStep;
+                                const creaseY = py + panelH * 0.56;
+                                return (
+                                  <g key={`ars-panel-${i}`}>
+                                    {/* Drop shadow under folded flap */}
+                                    {fabricOpenFrac > 0.15 && (
+                                      <rect
+                                        x={covX + 1}
+                                        y={py + panelH}
+                                        width={covW - 2}
+                                        height={Math.min(5, 1.5 + fabricOpenFrac * 3.5)}
+                                        fill="#0F172A"
+                                        fillOpacity={0.08 + fabricOpenFrac * 0.1}
+                                      />
+                                    )}
+                                    <rect
+                                      x={covX + 1}
+                                      y={py}
+                                      width={covW - 2}
+                                      height={panelH}
+                                      fill="url(#aresPanelGrad)"
+                                      fillOpacity={solidOpacity}
+                                    />
+                                    {/* Subtle horizontal fold crease line */}
+                                    {fabricOpenFrac > 0.2 && (
+                                      <line
+                                        x1={covX + 1}
+                                        y1={creaseY}
+                                        x2={covX + covW - 1}
+                                        y2={creaseY}
+                                        stroke={slatLight}
+                                        strokeOpacity={0.28 + fabricOpenFrac * 0.2}
+                                        strokeWidth="0.9"
+                                      />
+                                    )}
+                                    {/* Lower hem lip of folded panel */}
+                                    <rect
+                                      x={covX + 1}
+                                      y={py + panelH - 1.4}
+                                      width={covW - 2}
+                                      height="1.4"
+                                      fill={slatDeep}
+                                      fillOpacity={0.55}
+                                    />
+                                  </g>
+                                );
+                              })}
+                            </>
+                          );
+                        })()}
+                      </g>
+                    )}
                     {/* Pull chain */}
                     <line
                       x1={covX + covW - 5}
@@ -1034,7 +1301,7 @@ export function WindowVisualizer({
                 <span>
                   {isVertical
                     ? 'Simulasi Geser Daun'
-                    : isHorizontalBlind
+                    : isHorizontalBlind || isZebraCategory || product.category === 'roller'
                     ? 'Simulasi Tarik Naik'
                     : 'Simulasi Bukaan'}
                 </span>
@@ -1090,6 +1357,54 @@ export function WindowVisualizer({
                       key={preset.val}
                       type="button"
                       onClick={() => setSlatTilt(preset.val)}
+                      className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#1E5C53] border-[#1E5C53] text-white'
+                          : 'bg-white border-[#D4D8E1] text-[#525B6B] hover:border-[#1E5C53] hover:text-[#141921]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {isZebraCategory && (
+            <div className="pt-2.5 border-t border-[#E2E5EC]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#525B6B] mb-1.5">
+                <span>{zebraMechanismLabel}</span>
+                <span className="font-mono tabular-nums text-[#141921]">
+                  {fabricOpen}% · {zebraStatusLabel}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={fabricOpen}
+                onChange={(e) => setFabricOpen(Number(e.target.value))}
+                className="w-full accent-[#1E5C53] h-1.5 bg-[#DCE0E7] rounded-lg cursor-pointer"
+                aria-label={zebraMechanismLabel}
+              />
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {[
+                  { val: 0, label: 'Tertutup' },
+                  { val: 50, label: 'Semi' },
+                  { val: 100, label: 'Terbuka' },
+                ].map((preset) => {
+                  const isActive =
+                    preset.val === 0
+                      ? fabricOpen <= 10
+                      : preset.val === 100
+                      ? fabricOpen >= 90
+                      : fabricOpen > 10 && fabricOpen < 90;
+                  return (
+                    <button
+                      key={preset.val}
+                      type="button"
+                      onClick={() => setFabricOpen(preset.val)}
                       className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap ${
                         isActive
                           ? 'bg-[#1E5C53] border-[#1E5C53] text-white'
