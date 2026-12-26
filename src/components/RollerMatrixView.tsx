@@ -194,7 +194,7 @@ export function RollerMatrixView({ settings, onPickCell }: RollerMatrixViewProps
         <p>3. Fabric Only minimum order L 1,00 × T 1,60 = 1,60 m².</p>
         <p>4. Jumbo (Chain) minimum charge L 100 cm &amp; T 300 cm = 3,00 m².</p>
         <p>
-          5. Tarif pasang area Jakarta: {formatRupiah(settings.rollerInstallRatePerM2)}/m² (min. {settings.rollerInstallMinM2} m² netto).
+          5. Tarif pasang area Surabaya: {formatRupiah(settings.rollerInstallRatePerM2)}/m² (min. {settings.rollerInstallMinM2} m² netto).
         </p>
       </div>
     </div>

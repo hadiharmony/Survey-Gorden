@@ -211,7 +211,7 @@ export function WoodenMatrixView({ settings, onPickVariant }: WoodenMatrixViewPr
               </span>
             </div>
             <div className="py-2 flex items-center justify-between gap-3">
-              <span className="text-[#334155]">Biaya pemasangan Jakarta min. 15 m² (netto)</span>
+              <span className="text-[#334155]">Biaya pemasangan Surabaya min. 15 m² (netto)</span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
                 {formatRupiah(WOODEN_ADDONS.installRatePerM2Netto)}/m²
               </span>

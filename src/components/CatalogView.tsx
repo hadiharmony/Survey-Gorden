@@ -20,6 +20,8 @@ import {
   KanopiFrameMaterial,
   KanopiLipatModel,
   KanopiPermanenModel,
+  RomanShadeSystemId,
+  RomanValanceStyle,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
@@ -37,6 +39,7 @@ import { JipprollMatrixView } from './JipprollMatrixView';
 import { HnhMatrixView } from './HnhMatrixView';
 import { AwningMatrixView } from './AwningMatrixView';
 import { KanopiMatrixView } from './KanopiMatrixView';
+import { RomanMatrixView } from './RomanMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -80,6 +83,9 @@ interface CatalogViewProps {
   onPickAwningMatrix: (sampleWidthCm: number, projectionCm: number) => void;
   onPickKanopiLipat: (model: KanopiLipatModel, widthCm: number, projectionCm: number) => void;
   onPickKanopiPermanen: (model: KanopiPermanenModel, frame: KanopiFrameMaterial) => void;
+  onPickRomanBars: (rowId: string, valance: RomanValanceStyle) => void;
+  onPickRomanShade: (rowId: string, systemId: RomanShadeSystemId) => void;
+  onPickRomanTrack: (trackId: string) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -129,6 +135,9 @@ export function CatalogView({
   onPickAwningMatrix,
   onPickKanopiLipat,
   onPickKanopiPermanen,
+  onPickRomanBars,
+  onPickRomanShade,
+  onPickRomanTrack,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
     | 'umum'
@@ -145,6 +154,7 @@ export function CatalogView({
     | 'hnh'
     | 'awning'
     | 'kanopi'
+    | 'roman'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -383,6 +393,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('roman')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'roman'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Roman Bars &amp; Shade
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -423,6 +444,13 @@ export function CatalogView({
           settings={settings}
           onPickLipat={onPickKanopiLipat}
           onPickPermanen={onPickKanopiPermanen}
+        />
+      ) : catalogMode === 'roman' ? (
+        <RomanMatrixView
+          settings={settings}
+          onPickBarsRow={onPickRomanBars}
+          onPickShadeRow={onPickRomanShade}
+          onPickTrack={onPickRomanTrack}
         />
       ) : (
         <>

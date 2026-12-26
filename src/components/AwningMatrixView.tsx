@@ -171,7 +171,7 @@ export function AwningMatrixView({ settings, onPickCell }: AwningMatrixViewProps
                 <span className="font-mono font-semibold text-[#141921]">2,00 m × 1,50 m</span>.
               </li>
               <li>
-                Biaya pemasangan daerah Jakarta:{' '}
+                Biaya pemasangan daerah Surabaya:{' '}
                 <span className="font-mono font-semibold text-[#141921]">
                   {formatRupiah(AWNING_COMPONENTS.installRatePerM2Netto)}/m²
                 </span>{' '}

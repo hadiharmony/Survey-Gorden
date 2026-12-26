@@ -365,7 +365,7 @@ export function HnhMatrixView({ settings, onPickProfile }: HnhMatrixViewProps) {
             <li>Harga sudah termasuk PPN (sebelum diskon). Seluruh item H&amp;H Non-Motorized diskon default {settings.rollerClientDiscountPct}%.</li>
             <li>Pemesanan set komplit minimum charge lebar <strong>100 cm</strong>.</li>
             <li>Rel lengkung 90° tanpa sambungan: <strong>{formatRupiah(computePrice(HNH_COMMON_COMPONENTS.seamlessBend90PerPoint))}/titik</strong> · Rel lengkung mal: <strong>2,5× harga per meter/m</strong>.</li>
-            <li>Biaya pemasangan daerah Jakarta: <strong>{formatRupiah(HNH_COMMON_COMPONENTS.installRatePerMNetto)}/m&apos; (netto, minimal {HNH_COMMON_COMPONENTS.installMinM} m&apos;)</strong>.</li>
+            <li>Biaya pemasangan daerah Surabaya: <strong>{formatRupiah(HNH_COMMON_COMPONENTS.installRatePerMNetto)}/m&apos; (netto, minimal {HNH_COMMON_COMPONENTS.installMinM} m&apos;)</strong>.</li>
           </ul>
         </div>
       </div>

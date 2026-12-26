@@ -294,7 +294,7 @@ export function VenetianMatrixView({ settings, onPickVariant }: VenetianMatrixVi
               </span>
             </div>
             <div className="py-2 flex items-center justify-between gap-3">
-              <span className="text-[#334155]">Pasang Jakarta min. 15 m² (netto)</span>
+              <span className="text-[#334155]">Pasang Surabaya min. 15 m² (netto)</span>
               <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
                 {formatRupiah(VENETIAN_ADDONS.installRatePerM2Netto)}/m²
               </span>

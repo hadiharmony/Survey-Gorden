@@ -348,7 +348,7 @@ export function SkylightMatrixView({ settings, onPickCell }: SkylightMatrixViewP
           <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
             <li>Harga di atas sudah termasuk PPN (sebelum diskon). Non-Motorized diskon default {settings.rollerClientDiscountPct}%, Motorized System (motor &amp; controller) diskon default {settings.rollerMotorizedClientDiscountPct}%.</li>
             <li>Skylight Roman: jarak backing bar minimum 60 cm, maksimum 100 cm.</li>
-            <li>Biaya pemasangan daerah Jakarta: <strong>{formatRupiah(SKYLIGHT_COMPONENTS.installJakartaPerSetNetto)}/set (netto)</strong> · Bodetabek: <strong>{formatRupiah(SKYLIGHT_COMPONENTS.installBodetabekPerSetNetto)}/set (netto)</strong>.</li>
+            <li>Biaya pemasangan daerah Surabaya: <strong>{formatRupiah(SKYLIGHT_COMPONENTS.installJakartaPerSetNetto)}/set (netto)</strong> · Bodetabek: <strong>{formatRupiah(SKYLIGHT_COMPONENTS.installBodetabekPerSetNetto)}/set (netto)</strong>.</li>
             <li>Biaya pemasangan belum termasuk steger, konstruksi, sipil, dan instalasi listrik tambahan.</li>
           </ul>
         </div>

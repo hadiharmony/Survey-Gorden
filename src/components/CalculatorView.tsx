@@ -13,6 +13,14 @@ import {
   BusinessSettings,
   CatalogItem,
   CATEGORY_LABELS,
+  CurtainFabricWidthOption,
+  CurtainFullnessOption,
+  CurtainHematAllowance,
+  CurtainMountingType,
+  CurtainOpeningType,
+  CurtainPatternMatchType,
+  CurtainPatternType,
+  CurtainSewingMethod,
   CurtainStyle,
   MonsoonAnchorId,
   MonsoonBottomGuideId,
@@ -51,6 +59,12 @@ import {
   KanopiKind,
   KanopiLipatModel,
   KanopiPermanenModel,
+  RomanBackingBarType,
+  RomanMotorOption,
+  RomanProductMode,
+  RomanShadeSystemId,
+  RomanTrackPurchaseMode,
+  RomanValanceStyle,
   VenetianColorCombo,
   VenetianMotorOption,
   VerticalMotorOption,
@@ -70,6 +84,7 @@ import {
   calculateSharpPointPvcStrip,
   calculateSharpPointRoller,
   calculateSharpPointRollerOutdoor,
+  calculateSharpPointRoman,
   calculateSharpPointSkylight,
   calculateSharpPointVenetian,
   calculateSharpPointVertical,
@@ -181,6 +196,22 @@ import {
 } from '../data/kanopiMatrix';
 import { WindowVisualizer } from './WindowVisualizer';
 import { CatalogSwatch } from './CatalogSwatch';
+import { UmumGordenPanel } from './UmumGordenPanel';
+import { RomanCalculatorPanel } from './RomanCalculatorPanel';
+import {
+  ROMAN_ADDONS,
+  getRomanBarsRow,
+  getRomanShadeRow,
+  getRomanShadeSystem,
+  getRomanTrackSpec,
+} from '../data/romanMatrix';
+import {
+  CURTAIN_FULLNESS_STANDARD,
+  CURTAIN_VITRASE_WIDTH_DEFAULT,
+  resolveCurtainAllowance,
+  resolveCurtainFabricWidth,
+  resolveCurtainFullness,
+} from '../utils/curtainMeasure';
 
 export interface CalculatorDraft {
   editingWindowId: string | null;
@@ -331,6 +362,50 @@ export interface CalculatorDraft {
   kanopiSideHeightCm: number;
   kanopiSlopeDepthCm: number;
   kanopiPipingWhite: boolean;
+  // SharpPoint Roman Bars, Roman Shade & Tracks (Hal. 17–19) fields
+  useRomanMatrix: boolean;
+  romanMode: RomanProductMode;
+  romanBarsRowId: string;
+  romanBarsChainHD: boolean;
+  romanShadeRowId: string;
+  romanShadeSystemId: RomanShadeSystemId;
+  romanShadeDouble: boolean;
+  romanShadeIncludeFuring: boolean;
+  romanValanceStyle: RomanValanceStyle;
+  romanBackingBarType: RomanBackingBarType;
+  romanBackingBarMeters: number;
+  romanEndCupQty: number;
+  romanRingBarQty: number;
+  romanMetalConnectorQty: number;
+  romanIncludeBox50Motorized: boolean;
+  romanMotorOption: RomanMotorOption;
+  romanTrackId: string;
+  romanTrackPurchaseMode: RomanTrackPurchaseMode;
+  romanTrackPaketQty: number;
+  // Harmony Curtain Measure (Umum — Gorden Kain) fields
+  curtainFabricWidthOption: CurtainFabricWidthOption;
+  curtainCustomFabricWidthCm?: number;
+  curtainFullnessOption: CurtainFullnessOption;
+  curtainCustomFullness?: number;
+  curtainPatternType: CurtainPatternType;
+  curtainPatternMatch: CurtainPatternMatchType;
+  curtainPatternRepeatCm?: number;
+  curtainSewingMethod: CurtainSewingMethod;
+  curtainHematAllowance: CurtainHematAllowance;
+  curtainOpeningType: CurtainOpeningType;
+  curtainMountingType: CurtainMountingType;
+  curtainFabricCode: string;
+  curtainPriceOverridePerMeter?: number;
+  curtainVitraseWidthOption: CurtainFabricWidthOption;
+  curtainVitraseCustomWidthCm?: number;
+  curtainVitraseFullness?: number;
+  curtainVitraseCode: string;
+  curtainVitrasePriceOverridePerMeter?: number;
+  curtainRailPriceOverridePerMeter?: number;
+  curtainIncludeTassel: boolean;
+  curtainTasselPricePerPasang?: number;
+  curtainIncludeSewingFee: boolean;
+  curtainInstallFeeOverridePerUnit?: number;
   customFabricColor?: string | null;
   notes: string;
 }
@@ -348,15 +423,6 @@ interface CalculatorViewProps {
   onSaveWindow: (projectId: string, item: WindowItem, isEdit: boolean) => void;
   onOpenProject: (projectId: string) => void;
 }
-
-const ROOM_PRESETS = [
-  'Ruang Tamu',
-  'Kamar Utama',
-  'Kamar Anak',
-  'Ruang Kerja',
-  'Ruang Makan',
-  'Dapur',
-];
 
 export function CalculatorView({
   catalog,
@@ -380,10 +446,18 @@ export function CalculatorView({
   const [newClientPhone, setNewClientPhone] = useState('');
   const [newClientAddress, setNewClientAddress] = useState('');
 
-  const selectedProduct = useMemo(
-    () => catalog.find((c) => c.id === draft.productId) || catalog[0],
-    [catalog, draft.productId]
+  const gordenCatalog = useMemo(
+    () => catalog.filter((c) => c.category === 'gorden' || c.category === 'vitrase'),
+    [catalog]
   );
+
+  const selectedProduct = useMemo(() => {
+    const exact = catalog.find((c) => c.id === draft.productId);
+    if (exact && (exact.category === 'gorden' || exact.category === 'vitrase')) {
+      return exact;
+    }
+    return gordenCatalog[0] || exact || catalog[0];
+  }, [catalog, gordenCatalog, draft.productId]);
 
   const selectedRollerRow = useMemo(
     () => getRollerMatrixRow(draft.rollerRowId),
@@ -582,7 +656,26 @@ export function CalculatorView({
     !draft.useJipprollMatrix &&
     !draft.useHnhMatrix &&
     !draft.useAwningMatrix &&
+    !draft.useRomanMatrix &&
     draft.useKanopiMatrix;
+  const isRomanMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    !draft.useSkylightMatrix &&
+    !draft.useJipprollMatrix &&
+    !draft.useHnhMatrix &&
+    !draft.useAwningMatrix &&
+    !draft.useKanopiMatrix &&
+    draft.useRomanMatrix;
+  const romanBarsRow = getRomanBarsRow(draft.romanBarsRowId);
+  const romanShadeRow = getRomanShadeRow(draft.romanShadeRowId);
+  const romanShadeSys = getRomanShadeSystem(draft.romanShadeSystemId);
+  const romanTrackSpec = getRomanTrackSpec(draft.romanTrackId);
   const kanopiLipatMatch = useMemo(
     () => matchKanopiLipatCell(draft.widthCm, draft.heightCm),
     [draft.widthCm, draft.heightCm]
@@ -658,7 +751,8 @@ export function CalculatorView({
     isJipprollMode ||
     isHnhMode ||
     isAwningMode ||
-    isKanopiMode;
+    isKanopiMode ||
+    isRomanMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -914,6 +1008,46 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isRomanMode) {
+      const colorHex =
+        draft.customFabricColor ||
+        (draft.romanMode === 'bars'
+          ? romanBarsRow.colorHex
+          : draft.romanMode === 'shade'
+          ? romanShadeRow.colorHex
+          : '#D5C7B6');
+      const rawRate =
+        draft.romanMode === 'bars'
+          ? draft.romanValanceStyle !== 'none'
+            ? romanBarsRow.priceWithPoni
+            : romanBarsRow.priceNoPoni
+          : draft.romanMode === 'shade'
+          ? romanShadeRow.prices[romanShadeSys.id]
+          : romanTrackSpec.railSetPerMeter;
+      const opacityLevel =
+        draft.romanMode === 'bars'
+          ? romanBarsRow.opacityLevel
+          : draft.romanMode === 'shade'
+          ? romanShadeRow.opacityLevel
+          : 'Dimout';
+      return {
+        id: `roman-${draft.romanMode}`,
+        code: draft.romanMode === 'bars' ? 'RBR' : draft.romanMode === 'shade' ? 'RSH' : 'RTK',
+        name:
+          draft.romanMode === 'bars'
+            ? `Roman Bars ${romanBarsRow.label}`
+            : draft.romanMode === 'shade'
+            ? `Roman Shade ${romanShadeRow.name}`
+            : romanTrackSpec.shortName,
+        category: 'roller',
+        unit: 'm2',
+        costPrice: applyDiscount(rawRate, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(rawRate, settings.rollerClientDiscountPct),
+        colorHex,
+        opacityLevel,
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
@@ -929,6 +1063,13 @@ export function CalculatorView({
     isHnhMode,
     isAwningMode,
     isKanopiMode,
+    isRomanMode,
+    draft.romanMode,
+    draft.romanValanceStyle,
+    romanBarsRow,
+    romanShadeRow,
+    romanShadeSys.id,
+    romanTrackSpec,
     draft.kanopiKind,
     draft.kanopiLipatModel,
     kanopiLipatMatch.price,
@@ -1215,12 +1356,60 @@ export function CalculatorView({
         settings,
       });
     }
+    if (isRomanMode) {
+      return calculateSharpPointRoman({
+        widthCm: draft.widthCm,
+        heightCm: draft.heightCm,
+        qty: draft.qty,
+        mode: draft.romanMode,
+        barsRowId: draft.romanBarsRowId,
+        barsChainHD: draft.romanBarsChainHD,
+        shadeRowId: draft.romanShadeRowId,
+        shadeSystemId: draft.romanShadeSystemId,
+        shadeDouble: draft.romanShadeDouble,
+        shadeIncludeFuring: draft.romanShadeIncludeFuring,
+        valanceStyle: draft.romanValanceStyle,
+        backingBarType: draft.romanBackingBarType,
+        backingBarMeters: draft.romanBackingBarMeters,
+        endCupQty: draft.romanEndCupQty,
+        ringBarQty: draft.romanRingBarQty,
+        metalConnectorQty: draft.romanMetalConnectorQty,
+        includeBox50Motorized: draft.romanIncludeBox50Motorized,
+        motorOption: draft.romanMotorOption,
+        trackId: draft.romanTrackId,
+        trackPurchaseMode: draft.romanTrackPurchaseMode,
+        trackPaketQty: draft.romanTrackPaketQty,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
+    const resolvedFabricWidth = resolveCurtainFabricWidth(
+      draft.curtainFabricWidthOption,
+      draft.curtainCustomFabricWidthCm,
+      selectedProduct.fabricWidthCm || 280
+    );
+    const resolvedFullness = resolveCurtainFullness(
+      draft.curtainFullnessOption,
+      draft.curtainCustomFullness,
+      draft.pleatRatio || CURTAIN_FULLNESS_STANDARD
+    );
+    const resolvedAllowance = resolveCurtainAllowance(
+      draft.curtainSewingMethod,
+      draft.curtainHematAllowance
+    );
+    const resolvedVitraseWidth = resolveCurtainFabricWidth(
+      draft.curtainVitraseWidthOption,
+      draft.curtainVitraseCustomWidthCm,
+      selectedSheer?.fabricWidthCm || CURTAIN_VITRASE_WIDTH_DEFAULT
+    );
+
     return calculateWindowItem({
       widthCm: draft.widthCm,
       heightCm: draft.heightCm,
       qty: draft.qty,
       product: selectedProduct,
-      pleatRatio: draft.pleatRatio,
+      pleatRatio: resolvedFullness,
       curtainStyle: draft.curtainStyle,
       railType: draft.railType,
       includeRail: draft.includeRail,
@@ -1229,6 +1418,21 @@ export function CalculatorView({
       includeBoxCover: draft.includeBoxCover,
       includeInstall: draft.includeInstall,
       settings,
+      fabricWidthCm: resolvedFabricWidth,
+      allowanceCm: resolvedAllowance,
+      patternType: draft.curtainPatternType,
+      patternMatch: draft.curtainPatternMatch,
+      patternRepeatCm: draft.curtainPatternRepeatCm,
+      openingType: draft.curtainOpeningType,
+      priceOverridePerMeter: draft.curtainPriceOverridePerMeter,
+      vitraseFabricWidthCm: resolvedVitraseWidth,
+      vitraseFullness: draft.curtainVitraseFullness,
+      vitrasePriceOverridePerMeter: draft.curtainVitrasePriceOverridePerMeter,
+      railPriceOverridePerMeter: draft.curtainRailPriceOverridePerMeter,
+      includeTassel: draft.curtainIncludeTassel,
+      tasselPricePerPasang: draft.curtainTasselPricePerPasang,
+      includeSewingFee: draft.curtainIncludeSewingFee,
+      installFeeOverridePerUnit: draft.curtainInstallFeeOverridePerUnit,
     });
   }, [
     draft,
@@ -1245,6 +1449,7 @@ export function CalculatorView({
     isHnhMode,
     isAwningMode,
     isKanopiMode,
+    isRomanMode,
     hnhHomeProduct,
     selectedProduct,
     selectedRollerRow,
@@ -1320,6 +1525,14 @@ export function CalculatorView({
             draft.kanopiLipatModel === 'lengkung' ? 'Lengkung' : 'Standart'
           } (${kanopiLipatMatch.row.widthLabel} × ${kanopiLipatMatch.col.label})`
         : `SharpPoint Kanopi Permanen ${kanopiPermanenModel.shortName} · ${kanopiFrameSpec.shortLabel}`;
+    const romanProductName =
+      draft.romanMode === 'bars'
+        ? `SharpPoint Roman Bars ${romanBarsRow.label}${
+            draft.romanValanceStyle !== 'none' ? ` + Poni ${draft.romanValanceStyle}` : ''
+          }`
+        : draft.romanMode === 'shade'
+        ? `SharpPoint Roman Shade ${romanShadeRow.name} (${romanShadeSys.shortName})`
+        : `SharpPoint ${romanTrackSpec.shortName}`;
 
     const windowItem: WindowItem = {
       id: draft.editingWindowId || `win-${Date.now()}`,
@@ -1352,6 +1565,8 @@ export function CalculatorView({
         ? 'awning-sp'
         : isKanopiMode
         ? `kanopi-${draft.kanopiKind}`
+        : isRomanMode
+        ? `roman-${draft.romanMode}`
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -1379,6 +1594,8 @@ export function CalculatorView({
         ? awningProductName
         : isKanopiMode
         ? kanopiProductName
+        : isRomanMode
+        ? romanProductName
         : selectedProduct.name,
       category:
         isRollerMode ||
@@ -1388,7 +1605,8 @@ export function CalculatorView({
         isSkylightMode ||
         isJipprollMode ||
         isAwningMode ||
-        isKanopiMode
+        isKanopiMode ||
+        isRomanMode
         ? 'roller'
         : isHnhMode
         ? 'gorden'
@@ -1429,6 +1647,12 @@ export function CalculatorView({
           ? '#EAB308'
           : isKanopiMode
           ? '#008C6A'
+          : isRomanMode
+          ? draft.romanMode === 'bars'
+            ? romanBarsRow.colorHex
+            : draft.romanMode === 'shade'
+            ? romanShadeRow.colorHex
+            : '#D5C7B6'
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
@@ -1604,6 +1828,54 @@ export function CalculatorView({
       kanopiSideHeightCm: isKanopiMode ? draft.kanopiSideHeightCm : undefined,
       kanopiSlopeDepthCm: isKanopiMode ? draft.kanopiSlopeDepthCm : undefined,
       kanopiPipingWhite: isKanopiMode ? draft.kanopiPipingWhite : undefined,
+      useRomanMatrix: isRomanMode,
+      romanMode: isRomanMode ? draft.romanMode : undefined,
+      romanBarsRowId: isRomanMode ? draft.romanBarsRowId : undefined,
+      romanBarsChainHD: isRomanMode ? draft.romanBarsChainHD : undefined,
+      romanShadeRowId: isRomanMode ? draft.romanShadeRowId : undefined,
+      romanShadeSystemId: isRomanMode ? draft.romanShadeSystemId : undefined,
+      romanShadeDouble: isRomanMode ? draft.romanShadeDouble : undefined,
+      romanShadeIncludeFuring: isRomanMode ? draft.romanShadeIncludeFuring : undefined,
+      romanValanceStyle: isRomanMode ? draft.romanValanceStyle : undefined,
+      romanBackingBarType: isRomanMode ? draft.romanBackingBarType : undefined,
+      romanBackingBarMeters: isRomanMode ? draft.romanBackingBarMeters : undefined,
+      romanEndCupQty: isRomanMode ? draft.romanEndCupQty : undefined,
+      romanRingBarQty: isRomanMode ? draft.romanRingBarQty : undefined,
+      romanMetalConnectorQty: isRomanMode ? draft.romanMetalConnectorQty : undefined,
+      romanIncludeBox50Motorized: isRomanMode ? draft.romanIncludeBox50Motorized : undefined,
+      romanMotorOption: isRomanMode ? draft.romanMotorOption : undefined,
+      romanTrackId: isRomanMode ? draft.romanTrackId : undefined,
+      romanTrackPurchaseMode: isRomanMode ? draft.romanTrackPurchaseMode : undefined,
+      romanTrackPaketQty: isRomanMode ? draft.romanTrackPaketQty : undefined,
+      curtainFabricWidthOption: !isAnyMatrixMode ? draft.curtainFabricWidthOption : undefined,
+      curtainCustomFabricWidthCm: !isAnyMatrixMode ? draft.curtainCustomFabricWidthCm : undefined,
+      curtainFullnessOption: !isAnyMatrixMode ? draft.curtainFullnessOption : undefined,
+      curtainCustomFullness: !isAnyMatrixMode ? draft.curtainCustomFullness : undefined,
+      curtainPatternType: !isAnyMatrixMode ? draft.curtainPatternType : undefined,
+      curtainPatternMatch: !isAnyMatrixMode ? draft.curtainPatternMatch : undefined,
+      curtainPatternRepeatCm: !isAnyMatrixMode ? draft.curtainPatternRepeatCm : undefined,
+      curtainSewingMethod: !isAnyMatrixMode ? draft.curtainSewingMethod : undefined,
+      curtainHematAllowance: !isAnyMatrixMode ? draft.curtainHematAllowance : undefined,
+      curtainOpeningType: !isAnyMatrixMode ? draft.curtainOpeningType : undefined,
+      curtainMountingType: !isAnyMatrixMode ? draft.curtainMountingType : undefined,
+      curtainFabricCode: !isAnyMatrixMode ? draft.curtainFabricCode : undefined,
+      curtainPriceOverridePerMeter: !isAnyMatrixMode ? draft.curtainPriceOverridePerMeter : undefined,
+      curtainVitraseWidthOption: !isAnyMatrixMode ? draft.curtainVitraseWidthOption : undefined,
+      curtainVitraseCustomWidthCm: !isAnyMatrixMode ? draft.curtainVitraseCustomWidthCm : undefined,
+      curtainVitraseFullness: !isAnyMatrixMode ? draft.curtainVitraseFullness : undefined,
+      curtainVitraseCode: !isAnyMatrixMode ? draft.curtainVitraseCode : undefined,
+      curtainVitrasePriceOverridePerMeter: !isAnyMatrixMode
+        ? draft.curtainVitrasePriceOverridePerMeter
+        : undefined,
+      curtainRailPriceOverridePerMeter: !isAnyMatrixMode
+        ? draft.curtainRailPriceOverridePerMeter
+        : undefined,
+      curtainIncludeTassel: !isAnyMatrixMode ? draft.curtainIncludeTassel : undefined,
+      curtainTasselPricePerPasang: !isAnyMatrixMode ? draft.curtainTasselPricePerPasang : undefined,
+      curtainIncludeSewingFee: !isAnyMatrixMode ? draft.curtainIncludeSewingFee : undefined,
+      curtainInstallFeeOverridePerUnit: !isAnyMatrixMode
+        ? draft.curtainInstallFeeOverridePerUnit
+        : undefined,
       notes: draft.notes.trim(),
       calc,
     };
@@ -1657,6 +1929,212 @@ export function CalculatorView({
             Reset
           </button>
         </div>
+      </div>
+
+      {/* Full-width Live Product Simulation */}
+      <div className="w-full">
+        <WindowVisualizer
+          widthCm={draft.widthCm}
+          heightCm={draft.heightCm}
+          mountType={draft.mountType}
+          product={visualizerProduct}
+          curtainStyle={draft.curtainStyle}
+          pleatRatio={draft.pleatRatio}
+          includeSheer={
+            !isAnyMatrixMode && selectedProduct.category === 'gorden' && draft.includeSheer
+          }
+          sheerProduct={selectedSheer}
+          includeRail={!isAnyMatrixMode && draft.includeRail}
+          curtainOpeningType={!isAnyMatrixMode ? draft.curtainOpeningType : undefined}
+          curtainMountingType={!isAnyMatrixMode ? draft.curtainMountingType : undefined}
+          curtainIncludeTassel={!isAnyMatrixMode ? draft.curtainIncludeTassel : undefined}
+          includeBoxCover={
+            isRollerMode || isRollerOutdoorMode
+              ? draft.rollerSystemId === 'cover_box'
+              : isZebraMode
+              ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
+              : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode || isPvcStripMode
+              ? false
+              : draft.includeBoxCover
+          }
+          slatWidthMm={
+            isVenetianMode
+              ? selectedVenetianVariant.slatWidthMm
+              : isWoodenMode
+              ? selectedWoodenVariant.slatWidthMm
+              : undefined
+          }
+          zebraFamily={isZebraMode ? draft.zebraFamily : undefined}
+          isMonsoon={isMonsoonMode}
+          isRollerOutdoor={isRollerOutdoorMode}
+          outdoorOperation={isRollerOutdoorMode ? draft.rollerOutdoorOperation : undefined}
+          onChangeOutdoorOperation={
+            isRollerOutdoorMode
+              ? (op) =>
+                  onChangeDraft({
+                    rollerOutdoorOperation: op,
+                    ...(op === 'manual_crank'
+                      ? {
+                          monsoonIncludeHandCrankUnit: true,
+                          monsoonHandCrankStick:
+                            draft.monsoonHandCrankStick === 'none'
+                              ? '1.5m'
+                              : draft.monsoonHandCrankStick,
+                        }
+                      : {}),
+                  })
+              : undefined
+          }
+          monsoonModel={
+            isMonsoonMode
+              ? draft.monsoonMode === 'grid'
+                ? 'roman'
+                : 'roller'
+              : undefined
+          }
+          onChangeMonsoonModel={
+            isMonsoonMode
+              ? (model) => {
+                  if (model === 'roman') {
+                    onChangeDraft({ monsoonMode: 'grid' });
+                  } else if (draft.monsoonWireId === 'none' && draft.monsoonAnchorId === 'none') {
+                    onChangeDraft({
+                      monsoonMode:
+                        draft.monsoonMode === 'roller_xl' ? 'roller_xl' : 'roller_oversize',
+                      monsoonWireId: 'ss_2.0',
+                      monsoonAnchorId: 'span_6',
+                      monsoonIncludeSikuL: true,
+                    });
+                  } else {
+                    onChangeDraft({
+                      monsoonMode:
+                        draft.monsoonMode === 'roller_xl' ? 'roller_xl' : 'roller_oversize',
+                    });
+                  }
+                }
+              : undefined
+          }
+          monsoonBackingCount={
+            isMonsoonMode ? getMonsoonBackingCount(draft.heightCm) : undefined
+          }
+          isPvcStrip={isPvcStripMode}
+          pvcStripModel={isPvcStripMode ? draft.pvcStripModel : undefined}
+          onChangePvcStripModel={
+            isPvcStripMode
+              ? (model) => onChangeDraft({ pvcStripModel: model })
+              : undefined
+          }
+          pvcStripCount={isPvcStripMode ? pvcStripCount : undefined}
+          pvcStripIncludeCoverPlate={
+            isPvcStripMode ? draft.pvcStripIncludeCoverPlate : undefined
+          }
+          pvcStripIncludeBottomCover={
+            isPvcStripMode ? draft.pvcStripIncludeBottomCover : undefined
+          }
+          isSkylight={isSkylightMode}
+          skylightModel={isSkylightMode ? draft.skylightModel : undefined}
+          onChangeSkylightModel={
+            isSkylightMode
+              ? (model) => onChangeDraft({ skylightModel: model })
+              : undefined
+          }
+          skylightBackingCount={
+            isSkylightMode && draft.skylightModel === 'roman'
+              ? skylightBackingCount
+              : undefined
+          }
+          skylightIsMotorized={
+            isSkylightMode
+              ? draft.skylightModel === 'flat' ||
+                draft.skylightRomanOperation === 'motorized'
+              : undefined
+          }
+          isJipproll={isJipprollMode}
+          jipprollModel={isJipprollMode ? draft.jipprollModel : undefined}
+          onChangeJipprollModel={
+            isJipprollMode
+              ? (model) => onChangeDraft({ jipprollModel: model })
+              : undefined
+          }
+          jipprollIsMotorized={
+            isJipprollMode ? draft.jipprollOperation === 'motorized' : undefined
+          }
+          isHnh={isHnhMode}
+          hnhShape={isHnhMode ? draft.hnhShape : undefined}
+          onChangeHnhShape={
+            isHnhMode
+              ? (shape) =>
+                  onChangeDraft({
+                    hnhShape: shape,
+                    hnhCurvedQty: shape === 'u_type' ? 2 : shape === 'l_type' ? 1 : 0,
+                    hnhCurvedRailId:
+                      shape === 'straight'
+                        ? 'none'
+                        : draft.hnhCurvedRailId === 'none'
+                        ? 'r45'
+                        : draft.hnhCurvedRailId,
+                  })
+              : undefined
+          }
+          hnhProfileLabel={isHnhMode ? hnhProfile.shortName : undefined}
+          hnhHasMeshTop={
+            isHnhMode ? draft.hnhFabricMode === 'hospital_custom' : undefined
+          }
+          hnhSideDepthCm={
+            isHnhMode && draft.hnhShape !== 'straight' ? draft.hnhSideDepthCm : undefined
+          }
+          hnhHasPipes={
+            isHnhMode ? draft.hnhPipeId !== 'none' && draft.hnhPipeQty > 0 : undefined
+          }
+          isAwning={isAwningMode}
+          awningValanceStyle={isAwningMode ? draft.awningValanceStyle : undefined}
+          onChangeAwningValanceStyle={
+            isAwningMode ? (s) => onChangeDraft({ awningValanceStyle: s }) : undefined
+          }
+          awningStriped={isAwningMode ? draft.awningStripedPattern : undefined}
+          onChangeAwningStriped={
+            isAwningMode ? (v) => onChangeDraft({ awningStripedPattern: v }) : undefined
+          }
+          awningHasBoxCover={isAwningMode ? draft.awningIncludeBoxCover : undefined}
+          awningIsMotorized={
+            isAwningMode ? draft.awningOperation === 'motorized' : undefined
+          }
+          isKanopi={isKanopiMode}
+          kanopiKind={isKanopiMode ? draft.kanopiKind : undefined}
+          kanopiLipatModel={isKanopiMode ? draft.kanopiLipatModel : undefined}
+          onChangeKanopiLipatModel={
+            isKanopiMode ? (m) => onChangeDraft({ kanopiLipatModel: m }) : undefined
+          }
+          kanopiPermanenModel={isKanopiMode ? draft.kanopiPermanenModel : undefined}
+          onChangeKanopiPermanenModel={
+            isKanopiMode ? (m) => onChangeDraft({ kanopiPermanenModel: m }) : undefined
+          }
+          kanopiFrameLabel={isKanopiMode ? kanopiFrameSpec.shortLabel : undefined}
+          kanopiPipingWhite={isKanopiMode ? draft.kanopiPipingWhite : undefined}
+          onChangeKanopiPipingWhite={
+            isKanopiMode ? (v) => onChangeDraft({ kanopiPipingWhite: v }) : undefined
+          }
+          kanopiSideHeightCm={isKanopiMode ? draft.kanopiSideHeightCm : undefined}
+          kanopiSlopeDepthCm={isKanopiMode ? draft.kanopiSlopeDepthCm : undefined}
+          isRoman={isRomanMode}
+          romanMode={isRomanMode ? draft.romanMode : undefined}
+          romanValanceStyle={isRomanMode ? draft.romanValanceStyle : undefined}
+          romanIsMotorized={
+            isRomanMode
+              ? draft.romanMotorOption !== 'none' || draft.romanIncludeBox50Motorized
+              : undefined
+          }
+          venetianColorCombo={
+            isVenetianMode ? draft.venetianColorCombo : undefined
+          }
+          onChangeVenetianColorCombo={
+            isVenetianMode
+              ? (combo) => onChangeDraft({ venetianColorCombo: combo })
+              : undefined
+          }
+          fabricColorOverride={draft.customFabricColor}
+          onChangeFabricColor={(hex) => onChangeDraft({ customFabricColor: hex })}
+        />
       </div>
 
       {/* Main 2-column workspace */}
@@ -1765,22 +2243,6 @@ export function CalculatorView({
                 placeholder="Misal: Ruang Tamu Utama"
                 className="w-full px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
               />
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {ROOM_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => onChangeDraft({ roomName: preset })}
-                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md border transition-colors ${
-                      draft.roomName === preset
-                        ? 'border-[#1E5C53] bg-[#1E5C53]/8 text-[#1E5C53]'
-                        : 'border-[#E2E5EC] text-[#525B6B] hover:border-[#CBD2DC] hover:text-[#141921]'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
@@ -1889,6 +2351,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1898,7 +2361,7 @@ export function CalculatorView({
                       : 'text-[#525B6B] hover:text-[#141921]'
                   }`}
                 >
-                  Umum
+                  Gorden Kain
                 </button>
                 <button
                   type="button"
@@ -1917,6 +2380,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -1945,6 +2409,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       rollerRowId: isSergeFerrariRow(selectedRollerRow)
                         ? selectedRollerRow.id
                         : 'sp-uv-s86',
@@ -1992,6 +2457,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2020,6 +2486,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2048,6 +2515,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2076,6 +2544,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2104,6 +2573,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2132,6 +2602,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2160,6 +2631,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2188,6 +2660,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2216,6 +2689,7 @@ export function CalculatorView({
                       useHnhMatrix: true,
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2244,6 +2718,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: true,
                       useKanopiMatrix: false,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2272,6 +2747,7 @@ export function CalculatorView({
                       useHnhMatrix: false,
                       useAwningMatrix: false,
                       useKanopiMatrix: true,
+                      useRomanMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2282,6 +2758,35 @@ export function CalculatorView({
                   }`}
                 >
                   Kanopi
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
+                      useRomanMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isRomanMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Roman
                 </button>
               </div>
             </div>
@@ -4820,7 +5325,7 @@ export function CalculatorView({
                   </div>
                 </div>
 
-                {/* Installation Area (Jakarta / Bodetabek netto) */}
+                {/* Installation Area (Surabaya / Bodetabek netto) */}
                 <div>
                   <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
                     Biaya Pemasangan Skylight (Netto — Hal. 16 &amp; 17)
@@ -4828,7 +5333,7 @@ export function CalculatorView({
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     {(
                       [
-                        { id: 'jakarta', label: `Jakarta (${formatRupiah(SKYLIGHT_COMPONENTS.installJakartaPerSetNetto)})` },
+                        { id: 'jakarta', label: `Surabaya (${formatRupiah(SKYLIGHT_COMPONENTS.installJakartaPerSetNetto)})` },
                         { id: 'bodetabek', label: `Bodetabek (${formatRupiah(SKYLIGHT_COMPONENTS.installBodetabekPerSetNetto)})` },
                         { id: 'none', label: 'Tanpa Pasang' },
                       ] as { id: SkylightInstallArea; label: string }[]
@@ -5886,194 +6391,91 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
-                  {catalog.map((item) => {
-                    const active = item.id === selectedProduct.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() =>
-                          onChangeDraft({ productId: item.id, customFabricColor: null })
-                        }
-                        className={`flex items-center gap-3 p-2 rounded-lg border text-left transition-all ${
-                          active
-                            ? 'border-[#1E5C53] bg-[#1E5C53]/[0.04]'
-                            : 'border-[#E2E5EC] bg-white hover:border-[#CBD2DC]'
-                        }`}
-                      >
-                        <CatalogSwatch item={item} className="w-12 h-12 rounded shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-semibold text-[#141921] truncate">
-                              {item.name}
-                            </span>
-                            {active && <Check className="w-3.5 h-3.5 text-[#1E5C53] shrink-0" />}
-                          </div>
-                          <div className="text-[11px] text-[#525B6B] truncate">
-                            {CATEGORY_LABELS[item.category]} · {item.opacityLevel}
-                          </div>
-                          <div className="text-[11px] font-mono font-medium text-[#141921] tabular-nums mt-0.5">
-                            {formatRupiah(item.sellPrice)}/{item.unit === 'm2' ? 'm²' : 'm'}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Curtain-specific controls */}
-                {isCurtain ? (
-                  <div className="pt-3 border-t border-[#E2E5EC] space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                          Rasio Lipatan / Gelombang
-                        </span>
-                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#EEF0F4] rounded-lg">
-                          {[1.5, 2.0, 2.5].map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              onClick={() => onChangeDraft({ pleatRatio: r })}
-                              className={`py-1.5 text-xs font-mono font-medium rounded-md transition-colors ${
-                                draft.pleatRatio === r
-                                  ? 'bg-white text-[#141921] shadow-xs'
-                                  : 'text-[#525B6B] hover:text-[#141921]'
-                              }`}
-                            >
-                              {r.toFixed(1)}×
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                          Model Jahitan
-                        </span>
-                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#EEF0F4] rounded-lg">
-                          {(
-                            [
-                              { id: 'smokering', label: 'Ring' },
-                              { id: 'lipit', label: 'Lipit' },
-                              { id: 'ripple', label: 'Ripple' },
-                            ] as { id: CurtainStyle; label: string }[]
-                          ).map((st) => (
-                            <button
-                              key={st.id}
-                              type="button"
-                              onClick={() => onChangeDraft({ curtainStyle: st.id })}
-                              className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
-                                draft.curtainStyle === st.id
-                                  ? 'bg-white text-[#141921] shadow-xs'
-                                  : 'text-[#525B6B] hover:text-[#141921]'
-                              }`}
-                            >
-                              {st.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+            ) : isRomanMode ? (
+              <div className="space-y-4">
+                <RomanCalculatorPanel
+                  settings={settings}
+                  values={{
+                    romanMode: draft.romanMode,
+                    romanBarsRowId: draft.romanBarsRowId,
+                    romanBarsChainHD: draft.romanBarsChainHD,
+                    romanShadeRowId: draft.romanShadeRowId,
+                    romanShadeSystemId: draft.romanShadeSystemId,
+                    romanShadeDouble: draft.romanShadeDouble,
+                    romanShadeIncludeFuring: draft.romanShadeIncludeFuring,
+                    romanValanceStyle: draft.romanValanceStyle,
+                    romanBackingBarType: draft.romanBackingBarType,
+                    romanBackingBarMeters: draft.romanBackingBarMeters,
+                    romanEndCupQty: draft.romanEndCupQty,
+                    romanRingBarQty: draft.romanRingBarQty,
+                    romanMetalConnectorQty: draft.romanMetalConnectorQty,
+                    romanIncludeBox50Motorized: draft.romanIncludeBox50Motorized,
+                    romanMotorOption: draft.romanMotorOption,
+                    romanTrackId: draft.romanTrackId,
+                    romanTrackPurchaseMode: draft.romanTrackPurchaseMode,
+                    romanTrackPaketQty: draft.romanTrackPaketQty,
+                  }}
+                  onPatch={(patch) => onChangeDraft(patch)}
+                />
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
                     </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC]">
-                        <input
-                          type="checkbox"
-                          checked={draft.includeRail}
-                          onChange={(e) => onChangeDraft({ includeRail: e.target.checked })}
-                          className="mt-0.5 accent-[#1E5C53] w-4 h-4"
-                        />
-                        <span className="text-xs">
-                          <span className="font-semibold text-[#141921] block">Termasuk Rel Gorden</span>
-                          <span className="text-[#525B6B]">Tambah biaya batang/rel & bracket</span>
-                        </span>
-                      </label>
-
-                      {selectedProduct.category === 'gorden' && sheerProducts.length > 0 && (
-                        <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC]">
-                          <input
-                            type="checkbox"
-                            checked={draft.includeSheer}
-                            onChange={(e) => onChangeDraft({ includeSheer: e.target.checked })}
-                            className="mt-0.5 accent-[#1E5C53] w-4 h-4"
-                          />
-                          <span className="text-xs">
-                            <span className="font-semibold text-[#141921] block">Lapis Vitrase (Sheer)</span>
-                            <span className="text-[#525B6B]">Tambahkan kain tipis & rel dalam</span>
-                          </span>
-                        </label>
-                      )}
-                    </div>
-
-                    {draft.includeRail && (
-                      <div>
-                        <label htmlFor="rail-type" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                          Jenis Rel
-                        </label>
-                        <select
-                          id="rail-type"
-                          value={draft.railType}
-                          onChange={(e) => onChangeDraft({ railType: e.target.value as RailType })}
-                          className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                        >
-                          {(Object.keys(settings.railPrices) as RailType[]).map((key) => (
-                            <option key={key} value={key}>
-                              {settings.railPrices[key].label} ({formatRupiah(settings.railPrices[key].sellPerMeter)}/m)
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {selectedProduct.category === 'gorden' &&
-                      draft.includeSheer &&
-                      sheerProducts.length > 0 && (
-                        <div>
-                          <label htmlFor="sheer-select" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                            Pilihan Kain Vitrase
-                          </label>
-                          <select
-                            id="sheer-select"
-                            value={selectedSheer?.id || ''}
-                            onChange={(e) => onChangeDraft({ sheerProductId: e.target.value })}
-                            className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                          >
-                            {sheerProducts.map((sh) => (
-                              <option key={sh.id} value={sh.id}>
-                                {sh.name} ({formatRupiah(sh.sellPrice)}/m)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
                   </div>
-                ) : (
-                  isBoxAllowed && (
-                    <div className="pt-3 border-t border-[#E2E5EC]">
-                      <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E2E5EC] cursor-pointer hover:bg-[#FAFBFC]">
-                        <input
-                          type="checkbox"
-                          checked={draft.includeBoxCover}
-                          onChange={(e) => onChangeDraft({ includeBoxCover: e.target.checked })}
-                          className="mt-0.5 accent-[#1E5C53] w-4 h-4"
-                        />
-                        <span className="text-xs">
-                          <span className="font-semibold text-[#141921] block">
-                            Tambah Cover Box / Cassette Aluminium
-                          </span>
-                          <span className="text-[#525B6B] tabular-nums">
-                            +{formatRupiah(settings.boxCoverPricePerMeter)}/m lebar (tampilan lebih rapi)
-                          </span>
-                        </span>
-                      </label>
-                    </div>
-                  )
                 )}
-              </>
+              </div>
+            ) : (
+              <UmumGordenPanel
+                sheerProducts={sheerProducts}
+                selectedProduct={selectedProduct}
+                selectedSheer={selectedSheer}
+                settings={settings}
+                values={{
+                  widthCm: draft.widthCm,
+                  heightCm: draft.heightCm,
+                  qty: draft.qty,
+                  mountType: draft.mountType,
+                  curtainStyle: draft.curtainStyle,
+                  pleatRatio: draft.pleatRatio,
+                  railType: draft.railType,
+                  includeRail: draft.includeRail,
+                  includeSheer: draft.includeSheer,
+                  curtainFabricWidthOption: draft.curtainFabricWidthOption,
+                  curtainCustomFabricWidthCm: draft.curtainCustomFabricWidthCm,
+                  curtainFullnessOption: draft.curtainFullnessOption,
+                  curtainCustomFullness: draft.curtainCustomFullness,
+                  curtainPatternType: draft.curtainPatternType,
+                  curtainPatternMatch: draft.curtainPatternMatch,
+                  curtainPatternRepeatCm: draft.curtainPatternRepeatCm,
+                  curtainSewingMethod: draft.curtainSewingMethod,
+                  curtainHematAllowance: draft.curtainHematAllowance,
+                  curtainOpeningType: draft.curtainOpeningType,
+                  curtainMountingType: draft.curtainMountingType,
+                  curtainFabricCode: draft.curtainFabricCode,
+                  curtainPriceOverridePerMeter: draft.curtainPriceOverridePerMeter,
+                  curtainVitraseWidthOption: draft.curtainVitraseWidthOption,
+                  curtainVitraseCustomWidthCm: draft.curtainVitraseCustomWidthCm,
+                  curtainVitraseFullness: draft.curtainVitraseFullness,
+                  curtainVitraseCode: draft.curtainVitraseCode,
+                  curtainVitrasePriceOverridePerMeter: draft.curtainVitrasePriceOverridePerMeter,
+                  curtainRailPriceOverridePerMeter: draft.curtainRailPriceOverridePerMeter,
+                  curtainIncludeTassel: draft.curtainIncludeTassel,
+                  curtainTasselPricePerPasang: draft.curtainTasselPricePerPasang,
+                  curtainIncludeSewingFee: draft.curtainIncludeSewingFee,
+                  curtainInstallFeeOverridePerUnit: draft.curtainInstallFeeOverridePerUnit,
+                }}
+                onSelectSheer={(sheerId) =>
+                  onChangeDraft({
+                    sheerProductId: sheerId,
+                    curtainVitrasePriceOverridePerMeter: undefined,
+                  })
+                }
+                onPatch={(patch) => onChangeDraft(patch)}
+              />
             )}
 
             {/* Install toggle + field note */}
@@ -6102,6 +6504,8 @@ export function CalculatorView({
                         ? `${formatRupiah(AWNING_COMPONENTS.installRatePerM2Netto)}/m² (min. ${AWNING_COMPONENTS.installMinM2} m² netto)`
                         : isKanopiMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(KANOPI_COMMON.installRatePerM2Netto)}/m² (min. ${KANOPI_COMMON.installMinM2} m² netto)`
+                        : isRomanMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(ROMAN_ADDONS.installRatePerM2Netto)}/m² (min. ${ROMAN_ADDONS.installMinM2} m² netto)`
                         : isAnyMatrixMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(settings.rollerInstallRatePerM2)}/m²`
                         : `${formatRupiah(settings.installFeePerUnit)}/unit`})
@@ -6155,200 +6559,8 @@ export function CalculatorView({
           </section>
         </div>
 
-        {/* Right: Live Visualizer + Calculation Summary */}
+        {/* Right: Sticky Calculation Summary */}
         <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
-          <WindowVisualizer
-            widthCm={draft.widthCm}
-            heightCm={draft.heightCm}
-            mountType={draft.mountType}
-            product={visualizerProduct}
-            curtainStyle={draft.curtainStyle}
-            pleatRatio={draft.pleatRatio}
-            includeSheer={
-              !isAnyMatrixMode && selectedProduct.category === 'gorden' && draft.includeSheer
-            }
-            sheerProduct={selectedSheer}
-            includeRail={!isAnyMatrixMode && draft.includeRail}
-            includeBoxCover={
-              isRollerMode || isRollerOutdoorMode
-                ? draft.rollerSystemId === 'cover_box'
-                : isZebraMode
-                ? effectiveZebraSystemId !== 'eco_slim' && effectiveZebraSystemId !== 'fabric_only'
-                : isVerticalMode || isVenetianMode || isWoodenMode || isMonsoonMode || isPvcStripMode
-                ? false
-                : draft.includeBoxCover
-            }
-            slatWidthMm={
-              isVenetianMode
-                ? selectedVenetianVariant.slatWidthMm
-                : isWoodenMode
-                ? selectedWoodenVariant.slatWidthMm
-                : undefined
-            }
-            zebraFamily={isZebraMode ? draft.zebraFamily : undefined}
-            isMonsoon={isMonsoonMode}
-            isRollerOutdoor={isRollerOutdoorMode}
-            outdoorOperation={isRollerOutdoorMode ? draft.rollerOutdoorOperation : undefined}
-            onChangeOutdoorOperation={
-              isRollerOutdoorMode
-                ? (op) =>
-                    onChangeDraft({
-                      rollerOutdoorOperation: op,
-                      ...(op === 'manual_crank'
-                        ? {
-                            monsoonIncludeHandCrankUnit: true,
-                            monsoonHandCrankStick:
-                              draft.monsoonHandCrankStick === 'none'
-                                ? '1.5m'
-                                : draft.monsoonHandCrankStick,
-                          }
-                        : {}),
-                    })
-                : undefined
-            }
-            monsoonModel={
-              isMonsoonMode
-                ? draft.monsoonMode === 'grid'
-                  ? 'roman'
-                  : 'roller'
-                : undefined
-            }
-            onChangeMonsoonModel={
-              isMonsoonMode
-                ? (model) => {
-                    if (model === 'roman') {
-                      onChangeDraft({ monsoonMode: 'grid' });
-                    } else if (draft.monsoonWireId === 'none' && draft.monsoonAnchorId === 'none') {
-                      onChangeDraft({
-                        monsoonMode:
-                          draft.monsoonMode === 'roller_xl' ? 'roller_xl' : 'roller_oversize',
-                        monsoonWireId: 'ss_2.0',
-                        monsoonAnchorId: 'span_6',
-                        monsoonIncludeSikuL: true,
-                      });
-                    } else {
-                      onChangeDraft({
-                        monsoonMode:
-                          draft.monsoonMode === 'roller_xl' ? 'roller_xl' : 'roller_oversize',
-                      });
-                    }
-                  }
-                : undefined
-            }
-            monsoonBackingCount={
-              isMonsoonMode ? getMonsoonBackingCount(draft.heightCm) : undefined
-            }
-            isPvcStrip={isPvcStripMode}
-            pvcStripModel={isPvcStripMode ? draft.pvcStripModel : undefined}
-            onChangePvcStripModel={
-              isPvcStripMode
-                ? (model) => onChangeDraft({ pvcStripModel: model })
-                : undefined
-            }
-            pvcStripCount={isPvcStripMode ? pvcStripCount : undefined}
-            pvcStripIncludeCoverPlate={
-              isPvcStripMode ? draft.pvcStripIncludeCoverPlate : undefined
-            }
-            pvcStripIncludeBottomCover={
-              isPvcStripMode ? draft.pvcStripIncludeBottomCover : undefined
-            }
-            isSkylight={isSkylightMode}
-            skylightModel={isSkylightMode ? draft.skylightModel : undefined}
-            onChangeSkylightModel={
-              isSkylightMode
-                ? (model) => onChangeDraft({ skylightModel: model })
-                : undefined
-            }
-            skylightBackingCount={
-              isSkylightMode && draft.skylightModel === 'roman'
-                ? skylightBackingCount
-                : undefined
-            }
-            skylightIsMotorized={
-              isSkylightMode
-                ? draft.skylightModel === 'flat' ||
-                  draft.skylightRomanOperation === 'motorized'
-                : undefined
-            }
-            isJipproll={isJipprollMode}
-            jipprollModel={isJipprollMode ? draft.jipprollModel : undefined}
-            onChangeJipprollModel={
-              isJipprollMode
-                ? (model) => onChangeDraft({ jipprollModel: model })
-                : undefined
-            }
-            jipprollIsMotorized={
-              isJipprollMode ? draft.jipprollOperation === 'motorized' : undefined
-            }
-            isHnh={isHnhMode}
-            hnhShape={isHnhMode ? draft.hnhShape : undefined}
-            onChangeHnhShape={
-              isHnhMode
-                ? (shape) =>
-                    onChangeDraft({
-                      hnhShape: shape,
-                      hnhCurvedQty: shape === 'u_type' ? 2 : shape === 'l_type' ? 1 : 0,
-                      hnhCurvedRailId:
-                        shape === 'straight'
-                          ? 'none'
-                          : draft.hnhCurvedRailId === 'none'
-                          ? 'r45'
-                          : draft.hnhCurvedRailId,
-                    })
-                : undefined
-            }
-            hnhProfileLabel={isHnhMode ? hnhProfile.shortName : undefined}
-            hnhHasMeshTop={
-              isHnhMode ? draft.hnhFabricMode === 'hospital_custom' : undefined
-            }
-            hnhSideDepthCm={
-              isHnhMode && draft.hnhShape !== 'straight' ? draft.hnhSideDepthCm : undefined
-            }
-            hnhHasPipes={
-              isHnhMode ? draft.hnhPipeId !== 'none' && draft.hnhPipeQty > 0 : undefined
-            }
-            isAwning={isAwningMode}
-            awningValanceStyle={isAwningMode ? draft.awningValanceStyle : undefined}
-            onChangeAwningValanceStyle={
-              isAwningMode ? (s) => onChangeDraft({ awningValanceStyle: s }) : undefined
-            }
-            awningStriped={isAwningMode ? draft.awningStripedPattern : undefined}
-            onChangeAwningStriped={
-              isAwningMode ? (v) => onChangeDraft({ awningStripedPattern: v }) : undefined
-            }
-            awningHasBoxCover={isAwningMode ? draft.awningIncludeBoxCover : undefined}
-            awningIsMotorized={
-              isAwningMode ? draft.awningOperation === 'motorized' : undefined
-            }
-            isKanopi={isKanopiMode}
-            kanopiKind={isKanopiMode ? draft.kanopiKind : undefined}
-            kanopiLipatModel={isKanopiMode ? draft.kanopiLipatModel : undefined}
-            onChangeKanopiLipatModel={
-              isKanopiMode ? (m) => onChangeDraft({ kanopiLipatModel: m }) : undefined
-            }
-            kanopiPermanenModel={isKanopiMode ? draft.kanopiPermanenModel : undefined}
-            onChangeKanopiPermanenModel={
-              isKanopiMode ? (m) => onChangeDraft({ kanopiPermanenModel: m }) : undefined
-            }
-            kanopiFrameLabel={isKanopiMode ? kanopiFrameSpec.shortLabel : undefined}
-            kanopiPipingWhite={isKanopiMode ? draft.kanopiPipingWhite : undefined}
-            onChangeKanopiPipingWhite={
-              isKanopiMode ? (v) => onChangeDraft({ kanopiPipingWhite: v }) : undefined
-            }
-            kanopiSideHeightCm={isKanopiMode ? draft.kanopiSideHeightCm : undefined}
-            kanopiSlopeDepthCm={isKanopiMode ? draft.kanopiSlopeDepthCm : undefined}
-            venetianColorCombo={
-              isVenetianMode ? draft.venetianColorCombo : undefined
-            }
-            onChangeVenetianColorCombo={
-              isVenetianMode
-                ? (combo) => onChangeDraft({ venetianColorCombo: combo })
-                : undefined
-            }
-            fabricColorOverride={draft.customFabricColor}
-            onChangeFabricColor={(hex) => onChangeDraft({ customFabricColor: hex })}
-          />
-
           {/* Summary Card */}
           <section className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden">
             <div className="p-4 sm:p-5 bg-[#141921] text-white">
@@ -6401,12 +6613,20 @@ export function CalculatorView({
                     ? draft.kanopiKind === 'lipat'
                       ? 'Kanopi Lipat'
                       : 'Kanopi Permanen'
+                    : isRomanMode
+                    ? draft.romanMode === 'bars'
+                      ? 'Roman Bars'
+                      : draft.romanMode === 'shade'
+                      ? 'Roman Shade'
+                      : 'Roman Track'
                     : 'Material Blinds'}{' '}
-                  ({formatNumber(calc.billingQty, isCurtain || isHnhMode ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat') ? 0 : 2)}{' '}
+                  ({formatNumber(calc.billingQty, isCurtain ? 2 : isHnhMode ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat') || (isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'paket_10') ? 0 : 2)}{' '}
                   {isCurtain
                     ? 'm'
-                    : isPvcStripMode || isHnhMode
+                    : isPvcStripMode || isHnhMode || (isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'per_meter')
                     ? 'm¹'
+                    : isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'paket_10'
+                    ? 'paket'
                     : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat')
                     ? 'set'
                     : isRollerMode &&
@@ -6432,7 +6652,7 @@ export function CalculatorView({
               {calc.sheerSell > 0 && (
                 <div className="flex justify-between">
                   <span className="text-[#525B6B]">
-                    Vitrase + Rel ({formatNumber(calc.fabricMetersSheer, 1)} m)
+                    Vitrase ({formatNumber(calc.fabricMetersSheer, 2)} m)
                   </span>
                   <span className="font-mono font-medium text-[#141921] tabular-nums">
                     {formatRupiah(calc.sheerSell)}

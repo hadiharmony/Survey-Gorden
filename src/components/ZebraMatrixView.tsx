@@ -216,7 +216,7 @@ export function ZebraMatrixView({ settings, onPickCell }: ZebraMatrixViewProps) 
             Ketentuan Resmi SharpPoint Zebra, Venus &amp; Ares Blinds (Harga Sudah Termasuk PPN)
           </p>
           <p>
-            1. Min. order Lebar &amp; Tinggi &lt; 1,00 m dibulatkan menjadi 1,00 m · 2. Pasang Jakarta{' '}
+            1. Min. order Lebar &amp; Tinggi &lt; 1,00 m dibulatkan menjadi 1,00 m · 2. Pasang Surabaya{' '}
             <strong className="font-mono text-[#141921]">
               {formatRupiah(ZEBRA_ADDONS.installRatePerM2Netto)}/m²
             </strong>{' '}

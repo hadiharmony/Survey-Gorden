@@ -180,7 +180,7 @@ export function PvcStripMatrixView({ settings, onPickModel }: PvcStripMatrixView
           </span>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[#334155]">Pemasangan Jakarta (min. 15 m², netto)</span>
+          <span className="text-[#334155]">Pemasangan Surabaya (min. 15 m², netto)</span>
           <span className="font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
             {formatRupiah(PVC_STRIP_PRICES.installRatePerM2Netto)}/m²
           </span>
@@ -195,7 +195,7 @@ export function PvcStripMatrixView({ settings, onPickModel }: PvcStripMatrixView
             Ketentuan Resmi SharpPoint PVC Strip Curtain (Harga Sudah Termasuk PPN)
           </p>
           <p>
-            1. Jumlah daun × meter linear tinggi · 2. Biaya perakitan Rp 70.000/m lebar (netto) · 3. Biaya pemasangan daerah Jakarta = Rp 15.000/m² netto (minimal 15 m²).
+            1. Jumlah daun × meter linear tinggi · 2. Biaya perakitan Rp 70.000/m lebar (netto) · 3. Biaya pemasangan daerah Surabaya = Rp 15.000/m² netto (minimal 15 m²).
           </p>
         </div>
       </div>

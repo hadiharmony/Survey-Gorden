@@ -304,7 +304,7 @@ export function SettingsView({
             />
           </div>
           <div>
-            <label className="block font-medium text-[#525B6B] mb-1">Pasang Jakarta (Rp/m²)</label>
+            <label className="block font-medium text-[#525B6B] mb-1">Pasang Surabaya (Rp/m²)</label>
             <input
               type="number"
               step={1000}

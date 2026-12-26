@@ -28,7 +28,15 @@ export type OpacityLevel =
   | 'Solid';
 
 export type MountType = 'inside' | 'outside';
-export type CurtainStyle = 'smokering' | 'lipit' | 'ripple';
+export type CurtainStyle = 'smokering' | 'lipit' | 'ripple' | 'hook';
+export type CurtainSewingMethod = 'standar' | 'hemat';
+export type CurtainFabricWidthOption = 280 | 240 | 200 | 140 | 'custom';
+export type CurtainFullnessOption = 2 | 2.5 | 3 | 'custom';
+export type CurtainHematAllowance = 10 | 15 | 20 | 25;
+export type CurtainPatternType = 'polos' | 'bermotif';
+export type CurtainPatternMatchType = 'straight' | 'half-drop' | 'railroaded';
+export type CurtainOpeningType = 'center' | 'one-way-left' | 'one-way-right';
+export type CurtainMountingType = 'inside' | 'outside' | 'ceiling';
 export type RailType = 'soka' | 'minimalis' | 'heavy_duty';
 
 export type OrderStatus =
@@ -313,6 +321,14 @@ export type KanopiLipatModel = 'lengkung' | 'standart';
 export type KanopiPermanenModel = 1 | 2 | 3 | 4 | 5 | 6;
 export type KanopiFrameMaterial = 'aluminium' | 'alu_knockdown' | 'besi';
 
+/* ---------- SharpPoint Roman Bars (Hal. 17), Roman Shade (Hal. 18) & Tracks (Hal. 19) ---------- */
+export type RomanProductMode = 'bars' | 'shade' | 'tracks';
+export type RomanValanceStyle = 'none' | 'A' | 'B' | 'C' | 'D' | 'E';
+export type RomanShadeSystemId = 'chain_deluxe' | 'pull_cord' | 'chain_hd' | 'self_release';
+export type RomanMotorOption = 'none' | 'novo_wt' | 'novo_tuya';
+export type RomanBackingBarType = 'none' | 'pvc' | 'aluminium';
+export type RomanTrackPurchaseMode = 'per_meter' | 'paket_10';
+
 export interface MonsoonGridColumn {
   id: MonsoonBackingColId;
   label: string;
@@ -516,6 +532,50 @@ export interface WindowItem {
   kanopiSideHeightCm?: number; // A (Model 1-4) atau tinggi lengkung 1 (Model 5-6)
   kanopiSlopeDepthCm?: number; // B miring/kedepan (Model 1-4) atau panjang 2 (Model 5-6)
   kanopiPipingWhite?: boolean;
+  // SharpPoint Roman Bars (Hal. 17), Roman Shade + Fabric (Hal. 18) & Tracks (Hal. 19)
+  useRomanMatrix?: boolean;
+  romanMode?: RomanProductMode;
+  romanBarsRowId?: string;
+  romanBarsChainHD?: boolean;
+  romanShadeRowId?: string;
+  romanShadeSystemId?: RomanShadeSystemId;
+  romanShadeDouble?: boolean;
+  romanShadeIncludeFuring?: boolean;
+  romanValanceStyle?: RomanValanceStyle;
+  romanBackingBarType?: RomanBackingBarType;
+  romanBackingBarMeters?: number;
+  romanEndCupQty?: number;
+  romanRingBarQty?: number;
+  romanMetalConnectorQty?: number;
+  romanIncludeBox50Motorized?: boolean;
+  romanMotorOption?: RomanMotorOption;
+  romanTrackId?: string;
+  romanTrackPurchaseMode?: RomanTrackPurchaseMode;
+  romanTrackPaketQty?: number;
+  // Harmony Curtain Measure (Umum — Gorden Kain) metadata
+  curtainFabricWidthOption?: CurtainFabricWidthOption;
+  curtainCustomFabricWidthCm?: number;
+  curtainFullnessOption?: CurtainFullnessOption;
+  curtainCustomFullness?: number;
+  curtainPatternType?: CurtainPatternType;
+  curtainPatternMatch?: CurtainPatternMatchType;
+  curtainPatternRepeatCm?: number;
+  curtainSewingMethod?: CurtainSewingMethod;
+  curtainHematAllowance?: CurtainHematAllowance;
+  curtainOpeningType?: CurtainOpeningType;
+  curtainMountingType?: CurtainMountingType;
+  curtainFabricCode?: string;
+  curtainPriceOverridePerMeter?: number;
+  curtainVitraseWidthOption?: CurtainFabricWidthOption;
+  curtainVitraseCustomWidthCm?: number;
+  curtainVitraseFullness?: number;
+  curtainVitraseCode?: string;
+  curtainVitrasePriceOverridePerMeter?: number;
+  curtainRailPriceOverridePerMeter?: number;
+  curtainIncludeTassel?: boolean;
+  curtainTasselPricePerPasang?: number;
+  curtainIncludeSewingFee?: boolean;
+  curtainInstallFeeOverridePerUnit?: number;
   notes: string;
   calc: CalculationResult;
 }

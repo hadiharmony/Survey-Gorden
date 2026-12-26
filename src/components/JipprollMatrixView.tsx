@@ -271,7 +271,7 @@ export function JipprollMatrixView({ settings, onPickModel }: JipprollMatrixView
             <li>Pemesanan Jipproll set komplit adalah <strong>tanpa kain dan sistem manual</strong>.</li>
             <li>Lebar <strong>Jipproll 110 di atas 4,5 m wajib upgrade Tube 78 mm + Crown</strong> ({formatRupiah(JIPPROLL_TUBE_78_PER_METER)}/m¹).</li>
             <li>Daftar harga kain dapat menggunakan bagian <strong>Fabric Only</strong> pada halaman Roller Blinds (atau Duralex Fiberglass for Jipproll).</li>
-            <li>Biaya pemasangan daerah Jakarta: <strong>{formatRupiah(JIPPROLL_INSTALL_RATE_PER_M2_NETTO)}/m² (netto)</strong> (min. 15 m² Jipproll 110 / min. 18 m² Jipproll 120).</li>
+            <li>Biaya pemasangan daerah Surabaya: <strong>{formatRupiah(JIPPROLL_INSTALL_RATE_PER_M2_NETTO)}/m² (netto)</strong> (min. 15 m² Jipproll 110 / min. 18 m² Jipproll 120).</li>
           </ul>
         </div>
       </div>

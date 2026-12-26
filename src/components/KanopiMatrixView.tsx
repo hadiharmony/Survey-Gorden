@@ -242,7 +242,7 @@ export function KanopiMatrixView({
                   <li>Harga sudah termasuk PPN.</li>
                   <li>Bahan: {KANOPI_COMMON.fabricNote}.</li>
                   <li>
-                    Biaya pemasangan Jakarta:{' '}
+                    Biaya pemasangan Surabaya:{' '}
                     <span className="font-mono font-semibold text-[#141921]">
                       {formatRupiah(KANOPI_COMMON.installRatePerM2Netto)}/m² netto
                     </span>{' '}
@@ -338,7 +338,7 @@ export function KanopiMatrixView({
                 </li>
                 <li>Bahan: {KANOPI_COMMON.fabricNote}.</li>
                 <li>
-                  Biaya pemasangan Jakarta:{' '}
+                  Biaya pemasangan Surabaya:{' '}
                   <span className="font-mono font-semibold text-[#141921]">
                     {formatRupiah(KANOPI_COMMON.installRatePerM2Netto)}/m² netto
                   </span>{' '}

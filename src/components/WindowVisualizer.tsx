@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import {
   CatalogItem,
+  CurtainMountingType,
+  CurtainOpeningType,
   CurtainStyle,
   FABRIC_PRESETS,
   MountType,
+  RomanProductMode,
+  RomanValanceStyle,
   VenetianColorCombo,
   WALL_PRESETS,
   ZebraFamilyId,
@@ -21,6 +25,9 @@ interface WindowVisualizerProps {
   sheerProduct?: CatalogItem;
   includeRail: boolean;
   includeBoxCover: boolean;
+  curtainOpeningType?: CurtainOpeningType;
+  curtainMountingType?: CurtainMountingType;
+  curtainIncludeTassel?: boolean;
   slatWidthMm?: number;
   zebraFamily?: ZebraFamilyId;
   isMonsoon?: boolean;
@@ -70,6 +77,10 @@ interface WindowVisualizerProps {
   onChangeKanopiPipingWhite?: (v: boolean) => void;
   kanopiSideHeightCm?: number;
   kanopiSlopeDepthCm?: number;
+  isRoman?: boolean;
+  romanMode?: RomanProductMode;
+  romanValanceStyle?: RomanValanceStyle;
+  romanIsMotorized?: boolean;
   venetianColorCombo?: VenetianColorCombo;
   onChangeVenetianColorCombo?: (combo: VenetianColorCombo) => void;
   fabricColorOverride?: string | null;
@@ -110,6 +121,9 @@ export function WindowVisualizer({
   sheerProduct,
   includeRail,
   includeBoxCover,
+  curtainOpeningType,
+  curtainMountingType,
+  curtainIncludeTassel,
   slatWidthMm,
   zebraFamily,
   isMonsoon,
@@ -159,6 +173,10 @@ export function WindowVisualizer({
   onChangeKanopiPipingWhite,
   kanopiSideHeightCm,
   kanopiSlopeDepthCm,
+  isRoman,
+  romanMode,
+  romanValanceStyle,
+  romanIsMotorized,
   venetianColorCombo,
   onChangeVenetianColorCombo,
   fabricColorOverride,
@@ -287,9 +305,9 @@ export function WindowVisualizer({
   // Scale window cleanly inside SVG canvas (viewBox 420 x 285)
   const canvasW = 420;
   const canvasH = 285;
-  const maxWinW = 250;
-  const maxWinH = 180;
-  const ratio = safeW / safeH;
+  const maxWinW = 316;
+  const maxWinH = 204;
+  const ratio = Math.min(2.2, Math.max(0.75, safeW / safeH));
 
   let winW = maxWinW;
   let winH = winW / ratio;
@@ -299,12 +317,12 @@ export function WindowVisualizer({
   }
 
   const winX = (canvasW - winW) / 2;
-  const winY = 48 + (maxWinH - winH) / 2;
+  const winY = 36 + (maxWinH - winH) / 2;
 
   const isCurtain = product.category === 'gorden' || product.category === 'vitrase';
-  const coverPadX = mountType === 'outside' ? 14 : 0;
-  const coverPadTop = mountType === 'outside' ? 16 : 0;
-  const coverPadBottom = mountType === 'outside' ? (isCurtain ? 24 : 8) : 0;
+  const coverPadX = mountType === 'outside' ? 12 : 0;
+  const coverPadTop = mountType === 'outside' ? 14 : 0;
+  const coverPadBottom = mountType === 'outside' ? (isCurtain ? 20 : 8) : 0;
 
   const covX = winX - coverPadX;
   const covY = winY - coverPadTop;
@@ -448,6 +466,12 @@ export function WindowVisualizer({
               ? 'Simulasi Roller Outdoor'
               : isMonsoon
               ? 'Simulasi Outdoor Teras'
+              : isRoman
+              ? romanMode === 'bars'
+                ? 'Simulasi Roman Bars'
+                : romanMode === 'tracks'
+                ? 'Simulasi Rel / Track Roman Shade'
+                : 'Simulasi Roman Shade'
               : 'Simulasi Visual Jendela'}
           </h3>
           <p className="text-xs text-[#525B6B] tabular-nums">
@@ -493,6 +517,12 @@ export function WindowVisualizer({
               ? `Proporsi ${safeW} × ${safeH} cm · Model ${
                   activeMonsoonModel === 'roman' ? 'Roman' : 'Roller'
                 } · Kawat Sling`
+              : isRoman
+              ? `Proporsi ${safeW} × ${safeH} cm · ${
+                  romanValanceStyle && romanValanceStyle !== 'none'
+                    ? `Poni Tipe ${romanValanceStyle}`
+                    : 'Tanpa Poni (Polos)'
+                } · ${romanIsMotorized ? 'Motorized' : 'Manual'}`
               : `Proporsi ${safeW} × ${safeH} cm · ${
                   mountType === 'inside' ? 'Dalam Kusen' : 'Luar Kusen'
                 }`}
@@ -517,7 +547,10 @@ export function WindowVisualizer({
         </div>
       </div>
 
-      <div className="relative" style={{ backgroundColor: wallHex }}>
+      <div
+        className="relative [&>svg]:max-h-[600px] [&>svg]:mx-auto"
+        style={{ backgroundColor: wallHex }}
+      >
         {isKanopi ? (
           /* Dedicated SharpPoint Kanopi Lipat & Permanen Architectural SVG Scene */
           <svg
@@ -1422,8 +1455,8 @@ export function WindowVisualizer({
           >
             {(() => {
               const aspect = Math.min(2.15, Math.max(0.85, safeW / Math.max(100, safeH)));
-              const maxFrameW = 318;
-              const maxFrameH = 192;
+              const maxFrameW = 336;
+              const maxFrameH = 202;
               let frameW = maxFrameW;
               let frameH = frameW / aspect;
               if (frameH > maxFrameH) {
@@ -1431,7 +1464,7 @@ export function WindowVisualizer({
                 frameW = frameH * aspect;
               }
               const fx = (canvasW - frameW) / 2;
-              const fy = 40 + (maxFrameH - frameH) / 2;
+              const fy = 36 + (maxFrameH - frameH) / 2;
 
               const is120 = activeJipprollModel === '120';
               const boxH = is120 ? 22 : 18;
@@ -2123,8 +2156,8 @@ export function WindowVisualizer({
           >
             {(() => {
               const floorY = 236;
-              const maxDoorW = 240;
-              const maxDoorH = 186;
+              const maxDoorW = 300;
+              const maxDoorH = 196;
               const dRatio = safeW / safeH;
               let doorW = maxDoorW;
               let doorH = doorW / dRatio;
@@ -2459,10 +2492,10 @@ export function WindowVisualizer({
                       L {safeW} cm
                     </text>
 
-                    <line x1={doorX + doorW + 20} y1={doorY} x2={doorX + doorW + 20} y2={floorY} stroke="#475569" strokeWidth="1" />
-                    <line x1={doorX + doorW + 15} y1={doorY} x2={doorX + doorW + 25} y2={doorY} stroke="#475569" strokeWidth="1" />
-                    <line x1={doorX + doorW + 15} y1={floorY} x2={doorX + doorW + 25} y2={floorY} stroke="#475569" strokeWidth="1" />
-                    <text x={doorX + doorW + 27} y={doorY + doorH / 2 + 3} textAnchor="start" fontWeight="600">
+                    <line x1={doorX + doorW + 14} y1={doorY} x2={doorX + doorW + 14} y2={floorY} stroke="#475569" strokeWidth="1" />
+                    <line x1={doorX + doorW + 10} y1={doorY} x2={doorX + doorW + 18} y2={doorY} stroke="#475569" strokeWidth="1" />
+                    <line x1={doorX + doorW + 10} y1={floorY} x2={doorX + doorW + 18} y2={floorY} stroke="#475569" strokeWidth="1" />
+                    <text x={doorX + doorW + 21} y={doorY + doorH / 2 + 3} textAnchor="start" fontSize="9.5" fontWeight="600">
                       T {safeH}
                     </text>
                   </g>
@@ -2503,8 +2536,8 @@ export function WindowVisualizer({
                   : ['#9FC9E5', '#DCEEF8'];
 
               const deckTopY = 232;
-              const openMaxW = 280;
-              const openMaxH = 180;
+              const openMaxW = 316;
+              const openMaxH = 196;
               const oRatio = safeW / safeH;
               let openW = openMaxW;
               let openH = openW / oRatio;
@@ -3185,10 +3218,10 @@ export function WindowVisualizer({
                     </text>
                   </g>
                   <g fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#1E293B">
-                    <line x1={openX + openW + 18} y1={openY} x2={openX + openW + 18} y2={deckTopY} stroke="#334155" strokeWidth="1" />
-                    <line x1={openX + openW + 13} y1={openY} x2={openX + openW + 23} y2={openY} stroke="#334155" strokeWidth="1" />
-                    <line x1={openX + openW + 13} y1={deckTopY} x2={openX + openW + 23} y2={deckTopY} stroke="#334155" strokeWidth="1" />
-                    <text x={openX + openW + 24} y={openY + openH / 2 + 3} textAnchor="start" fontWeight="600">
+                    <line x1={openX + openW + 13} y1={openY} x2={openX + openW + 13} y2={deckTopY} stroke="#334155" strokeWidth="1" />
+                    <line x1={openX + openW + 9} y1={openY} x2={openX + openW + 17} y2={openY} stroke="#334155" strokeWidth="1" />
+                    <line x1={openX + openW + 9} y1={deckTopY} x2={openX + openW + 17} y2={deckTopY} stroke="#334155" strokeWidth="1" />
+                    <text x={openX + openW + 20} y={openY + openH / 2 + 3} textAnchor="start" fontSize="9.5" fontWeight="600">
                       T {safeH}
                     </text>
                   </g>
@@ -3341,90 +3374,281 @@ export function WindowVisualizer({
                 </g>
               )}
 
-              {/* Main curtain panels (left & right) */}
-              {product.category === 'gorden' && (
-                <g>
-                  {/* Left panel */}
-                  <rect
-                    x={covX + 2}
-                    y={covY + 4}
-                    width={panelW}
-                    height={covH - 4}
-                    fill="rgba(0,0,0,0.12)"
-                  />
-                  {Array.from({ length: foldCount }).map((_, i) => {
-                    const fw = panelW / foldCount;
-                    return (
-                      <rect
-                        key={`lp-${i}`}
-                        x={covX + i * fw}
-                        y={covY}
-                        width={fw + 0.5}
-                        height={covH}
-                        rx={curtainStyle === 'ripple' ? 2 : 0}
-                        fill="url(#curtainFoldGrad)"
+              {/* Main curtain panels synced with opening type, heading style & tassel */}
+              {product.category === 'gorden' && (() => {
+                const opening: CurtainOpeningType = curtainOpeningType || 'center';
+                const isCeilingBox = curtainMountingType === 'ceiling';
+                const panelY = isCeilingBox ? covY - 8 : covY;
+                const panelH = isCeilingBox ? covH + 8 : covH;
+                const oneWayW = Math.max(covW * 0.14, covW * (1 - openFrac * 0.84));
+                const oneWayFolds = Math.max(5, Math.round(pleatRatio * (oneWayW / 20) + 3));
+                const drawTassel = (cx: number, side: 'left' | 'right', panelSpan: number) => {
+                  if (!curtainIncludeTassel || openness < 20) return null;
+                  const ty = panelY + panelH * 0.62;
+                  const bx = side === 'left' ? cx : cx - panelSpan;
+                  return (
+                    <g opacity={0.95}>
+                      <path
+                        d={`M ${bx} ${ty} Q ${bx + panelSpan / 2} ${ty + 5} ${bx + panelSpan} ${ty}`}
+                        fill="none"
+                        stroke="#C29B3E"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
                       />
-                    );
-                  })}
-                  {/* Right panel */}
-                  <rect
-                    x={covX + covW - panelW - 2}
-                    y={covY + 4}
-                    width={panelW}
-                    height={covH - 4}
-                    fill="rgba(0,0,0,0.12)"
-                  />
-                  {Array.from({ length: foldCount }).map((_, i) => {
-                    const fw = panelW / foldCount;
-                    return (
-                      <rect
-                        key={`rp-${i}`}
-                        x={covX + covW - panelW + i * fw}
-                        y={covY}
-                        width={fw + 0.5}
-                        height={covH}
-                        rx={curtainStyle === 'ripple' ? 2 : 0}
-                        fill="url(#curtainFoldGrad)"
+                      <circle
+                        cx={side === 'left' ? bx + 2 : bx + panelSpan - 2}
+                        cy={ty + 1}
+                        r="2.6"
+                        fill="#B8860B"
                       />
-                    );
-                  })}
+                      <path
+                        d={`M ${side === 'left' ? bx + 2 : bx + panelSpan - 2} ${ty + 3} L ${
+                          side === 'left' ? bx - 1 : bx + panelSpan - 5
+                        } ${ty + 15} L ${side === 'left' ? bx + 5 : bx + panelSpan + 1} ${ty + 15} Z`}
+                        fill="#B8860B"
+                      />
+                    </g>
+                  );
+                };
 
-                  {/* Smokering rings */}
-                  {curtainStyle === 'smokering' && includeRail && (
-                    <g fill="#2C323B" stroke="#C5CBD4" strokeWidth="1">
-                      {Array.from({ length: Math.min(foldCount, 8) }).map((_, i) => {
-                        const fw = panelW / Math.min(foldCount, 8);
+                if (opening === 'one-way-left' || opening === 'one-way-right') {
+                  const sx = opening === 'one-way-left' ? covX : covX + covW - oneWayW;
+                  return (
+                    <g>
+                      <rect
+                        x={sx + (opening === 'one-way-left' ? 2 : -2)}
+                        y={panelY + 4}
+                        width={oneWayW}
+                        height={panelH - 4}
+                        fill="rgba(0,0,0,0.12)"
+                      />
+                      {Array.from({ length: oneWayFolds }).map((_, i) => {
+                        const fw = oneWayW / oneWayFolds;
                         return (
-                          <g key={`rg-${i}`}>
-                            <circle cx={covX + fw * i + fw / 2} cy={covY + 6} r="3" />
-                            <circle
-                              cx={covX + covW - panelW + fw * i + fw / 2}
-                              cy={covY + 6}
-                              r="3"
-                            />
-                          </g>
+                          <rect
+                            key={`ow-${i}`}
+                            x={sx + i * fw}
+                            y={panelY}
+                            width={fw + 0.5}
+                            height={panelH}
+                            rx={curtainStyle === 'ripple' ? 2.5 : 0}
+                            fill="url(#curtainFoldGrad)"
+                          />
                         );
                       })}
+                      {curtainStyle === 'lipit' &&
+                        Array.from({ length: Math.min(oneWayFolds, 12) }).map((_, i) => {
+                          const fw = oneWayW / Math.min(oneWayFolds, 12);
+                          return (
+                            <line
+                              key={`ow-lp-${i}`}
+                              x1={sx + i * fw + fw / 2}
+                              y1={panelY + 2}
+                              x2={sx + i * fw + fw / 2}
+                              y2={panelY + 14}
+                              stroke="rgba(0,0,0,0.28)"
+                              strokeWidth="1.2"
+                            />
+                          );
+                        })}
+                      {curtainStyle === 'smokering' && includeRail && !isCeilingBox && (
+                        <g fill="#2C323B" stroke="#C5CBD4" strokeWidth="1">
+                          {Array.from({ length: Math.min(oneWayFolds, 12) }).map((_, i) => {
+                            const fw = oneWayW / Math.min(oneWayFolds, 12);
+                            return (
+                              <circle
+                                key={`ow-rg-${i}`}
+                                cx={sx + fw * i + fw / 2}
+                                cy={panelY + 6}
+                                r="2.8"
+                              />
+                            );
+                          })}
+                        </g>
+                      )}
+                      {curtainStyle === 'hook' && includeRail && !isCeilingBox && (
+                        <g stroke="#64748B" strokeWidth="1.1">
+                          {Array.from({ length: Math.min(oneWayFolds, 14) }).map((_, i) => {
+                            const fw = oneWayW / Math.min(oneWayFolds, 14);
+                            return (
+                              <line
+                                key={`ow-hk-${i}`}
+                                x1={sx + fw * i + fw / 2}
+                                y1={panelY + 1}
+                                x2={sx + fw * i + fw / 2}
+                                y2={panelY + 6}
+                              />
+                            );
+                          })}
+                        </g>
+                      )}
+                      {opening === 'one-way-left'
+                        ? drawTassel(sx, 'left', oneWayW)
+                        : drawTassel(sx + oneWayW, 'right', oneWayW)}
                     </g>
-                  )}
-                </g>
-              )}
+                  );
+                }
 
-              {/* Curtain rail / rod */}
-              {includeRail && (
+                return (
+                  <g>
+                    {/* Left panel */}
+                    <rect
+                      x={covX + 2}
+                      y={panelY + 4}
+                      width={panelW}
+                      height={panelH - 4}
+                      fill="rgba(0,0,0,0.12)"
+                    />
+                    {Array.from({ length: foldCount }).map((_, i) => {
+                      const fw = panelW / foldCount;
+                      return (
+                        <rect
+                          key={`lp-${i}`}
+                          x={covX + i * fw}
+                          y={panelY}
+                          width={fw + 0.5}
+                          height={panelH}
+                          rx={curtainStyle === 'ripple' ? 2.5 : 0}
+                          fill="url(#curtainFoldGrad)"
+                        />
+                      );
+                    })}
+                    {/* Right panel */}
+                    <rect
+                      x={covX + covW - panelW - 2}
+                      y={panelY + 4}
+                      width={panelW}
+                      height={panelH - 4}
+                      fill="rgba(0,0,0,0.12)"
+                    />
+                    {Array.from({ length: foldCount }).map((_, i) => {
+                      const fw = panelW / foldCount;
+                      return (
+                        <rect
+                          key={`rp-${i}`}
+                          x={covX + covW - panelW + i * fw}
+                          y={panelY}
+                          width={fw + 0.5}
+                          height={panelH}
+                          rx={curtainStyle === 'ripple' ? 2.5 : 0}
+                          fill="url(#curtainFoldGrad)"
+                        />
+                      );
+                    })}
+
+                    {/* Lipit / Pinch Pleat gathers */}
+                    {curtainStyle === 'lipit' && (
+                      <g stroke="rgba(0,0,0,0.28)" strokeWidth="1.2">
+                        {Array.from({ length: Math.min(foldCount, 8) }).map((_, i) => {
+                          const fw = panelW / Math.min(foldCount, 8);
+                          return (
+                            <g key={`lpt-${i}`}>
+                              <line
+                                x1={covX + fw * i + fw / 2}
+                                y1={panelY + 2}
+                                x2={covX + fw * i + fw / 2}
+                                y2={panelY + 14}
+                              />
+                              <line
+                                x1={covX + covW - panelW + fw * i + fw / 2}
+                                y1={panelY + 2}
+                                x2={covX + covW - panelW + fw * i + fw / 2}
+                                y2={panelY + 14}
+                              />
+                            </g>
+                          );
+                        })}
+                      </g>
+                    )}
+
+                    {/* Smokering rings */}
+                    {curtainStyle === 'smokering' && includeRail && !isCeilingBox && (
+                      <g fill="#2C323B" stroke="#C5CBD4" strokeWidth="1">
+                        {Array.from({ length: Math.min(foldCount, 8) }).map((_, i) => {
+                          const fw = panelW / Math.min(foldCount, 8);
+                          return (
+                            <g key={`rg-${i}`}>
+                              <circle cx={covX + fw * i + fw / 2} cy={panelY + 6} r="3" />
+                              <circle
+                                cx={covX + covW - panelW + fw * i + fw / 2}
+                                cy={panelY + 6}
+                                r="3"
+                              />
+                            </g>
+                          );
+                        })}
+                      </g>
+                    )}
+
+                    {/* Cantol / Hook pins */}
+                    {curtainStyle === 'hook' && includeRail && !isCeilingBox && (
+                      <g stroke="#64748B" strokeWidth="1.1">
+                        {Array.from({ length: Math.min(foldCount, 8) }).map((_, i) => {
+                          const fw = panelW / Math.min(foldCount, 8);
+                          return (
+                            <g key={`hk-${i}`}>
+                              <line
+                                x1={covX + fw * i + fw / 2}
+                                y1={panelY + 1}
+                                x2={covX + fw * i + fw / 2}
+                                y2={panelY + 6}
+                              />
+                              <line
+                                x1={covX + covW - panelW + fw * i + fw / 2}
+                                y1={panelY + 1}
+                                x2={covX + covW - panelW + fw * i + fw / 2}
+                                y2={panelY + 6}
+                              />
+                            </g>
+                          );
+                        })}
+                      </g>
+                    )}
+
+                    {drawTassel(covX, 'left', panelW)}
+                    {drawTassel(covX + covW, 'right', panelW)}
+                  </g>
+                );
+              })()}
+
+              {/* Plafon / Drop-Ceiling Box Gorden OR visible rail rod */}
+              {curtainMountingType === 'ceiling' ? (
                 <g>
-                  <line
-                    x1={covX - 10}
-                    y1={covY + 1}
-                    x2={covX + covW + 10}
-                    y2={covY + 1}
-                    stroke="#2B313B"
-                    strokeWidth="4.5"
-                    strokeLinecap="round"
+                  <rect
+                    x={covX - 14}
+                    y={covY - 17}
+                    width={covW + 28}
+                    height={12}
+                    rx="1.5"
+                    fill="#E5E9F0"
+                    stroke="#B8C0CC"
+                    strokeWidth="1"
                   />
-                  <circle cx={covX - 12} cy={covY + 1} r="4.5" fill="#1F242B" />
-                  <circle cx={covX + covW + 12} cy={covY + 1} r="4.5" fill="#1F242B" />
+                  <line
+                    x1={covX - 14}
+                    y1={covY - 5}
+                    x2={covX + covW + 14}
+                    y2={covY - 5}
+                    stroke="#94A3B8"
+                    strokeWidth="1.5"
+                  />
                 </g>
+              ) : (
+                includeRail && (
+                  <g>
+                    <line
+                      x1={covX - 10}
+                      y1={covY + 1}
+                      x2={covX + covW + 10}
+                      y2={covY + 1}
+                      stroke="#2B313B"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                    />
+                    <circle cx={covX - 12} cy={covY + 1} r="4.5" fill="#1F242B" />
+                    <circle cx={covX + covW + 12} cy={covY + 1} r="4.5" fill="#1F242B" />
+                  </g>
+                )
               )}
             </g>
           ) : product.category === 'vertical' ? (
@@ -3758,7 +3982,127 @@ export function WindowVisualizer({
                 const solidOpacity = product.opacityLevel === 'Sunscreen' ? 0.84 : 0.96;
                 return (
                   <g>
-                    {!isZebra ? (
+                    {isRoman ? (
+                      /* SharpPoint Roman Bars / Roman Shade horizontal pleats + optional Poni A-E */
+                      (() => {
+                        const foldSegments = 5;
+                        const foldH = dropH / foldSegments;
+                        const poniStyle = romanValanceStyle && romanValanceStyle !== 'none' ? romanValanceStyle : null;
+                        const poniH = Math.min(26, Math.max(18, covH * 0.14));
+                        const buildPoniPath = (style: RomanValanceStyle) => {
+                          const x0 = covX;
+                          const x1 = covX + covW;
+                          const y0 = covY + 8;
+                          const yb = y0 + poniH;
+                          const xm = (x0 + x1) / 2;
+                          if (style === 'A') {
+                            return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${yb} Q ${x0 + covW * 0.75} ${yb - 10} ${xm} ${yb} Q ${x0 + covW * 0.25} ${yb - 10} ${x0} ${yb} Z`;
+                          }
+                          if (style === 'C') {
+                            return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${yb - 4} Q ${x0 + covW * 0.85} ${yb - 11} ${x0 + covW * 0.72} ${yb - 2} Q ${xm} ${yb + 5} ${x0 + covW * 0.28} ${yb - 2} Q ${x0 + covW * 0.15} ${yb - 11} ${x0} ${yb - 4} Z`;
+                          }
+                          if (style === 'D') {
+                            return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${yb - 5} Q ${xm} ${yb + 7} ${x0} ${yb - 5} Z`;
+                          }
+                          if (style === 'E') {
+                            const w3 = covW / 3;
+                            return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${yb - 5} Q ${x0 + w3 * 2.5} ${yb + 4} ${x0 + w3 * 2} ${yb - 5} Q ${x0 + w3 * 1.5} ${yb + 4} ${x0 + w3} ${yb - 5} Q ${x0 + w3 * 0.5} ${yb + 4} ${x0} ${yb - 5} Z`;
+                          }
+                          return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${yb} L ${x0} ${yb} Z`;
+                        };
+                        return (
+                          <g>
+                            {/* Fabric body */}
+                            <rect
+                              x={covX + 1}
+                              y={rollerBaseY}
+                              width={covW - 2}
+                              height={dropH}
+                              fill={baseColor}
+                              opacity={solidOpacity}
+                            />
+                            {/* Horizontal stacked pleats / Roman bars */}
+                            {Array.from({ length: foldSegments }).map((_, i) => {
+                              const py = rollerBaseY + i * foldH;
+                              const isStacked = openFrac > 0.4 && i >= foldSegments - 2;
+                              return (
+                                <g key={`roman-fold-${i}`}>
+                                  {/* Subtle light-to-shadow gradient per fold */}
+                                  <rect
+                                    x={covX + 1}
+                                    y={py}
+                                    width={covW - 2}
+                                    height={foldH * 0.45}
+                                    fill="#FFFFFF"
+                                    fillOpacity={isStacked ? 0.14 : 0.08}
+                                  />
+                                  <rect
+                                    x={covX + 1}
+                                    y={py + foldH - Math.min(7, foldH * 0.25)}
+                                    width={covW - 2}
+                                    height={Math.min(7, foldH * 0.25)}
+                                    fill="#0F172A"
+                                    fillOpacity={0.14 + (isStacked ? 0.08 : 0)}
+                                  />
+                                  {/* Horizontal seam / bar */}
+                                  {i > 0 && (
+                                    <line
+                                      x1={covX + 1}
+                                      y1={py}
+                                      x2={covX + covW - 1}
+                                      y2={py}
+                                      stroke={romanMode === 'bars' ? '#475569' : slatDeep}
+                                      strokeWidth={romanMode === 'bars' ? 1.8 : 1.0}
+                                      strokeOpacity={romanMode === 'bars' ? 0.72 : 0.42}
+                                    />
+                                  )}
+                                </g>
+                              );
+                            })}
+                            {/* Bottom crisp fold lip */}
+                            <line
+                              x1={covX + 1}
+                              y1={rollerBaseY + dropH - 1}
+                              x2={covX + covW - 1}
+                              y2={rollerBaseY + dropH - 1}
+                              stroke={slatDeep}
+                              strokeWidth="1.4"
+                              strokeOpacity="0.6"
+                            />
+                            {/* Optional Poni / Valance (Tipe A-E) */}
+                            {poniStyle && (
+                              <g>
+                                <path
+                                  d={buildPoniPath(poniStyle)}
+                                  fill={shadeColor(baseColor, -14)}
+                                  stroke={slatDeep}
+                                  strokeWidth="0.9"
+                                  strokeOpacity="0.55"
+                                />
+                                <path
+                                  d={buildPoniPath(poniStyle)}
+                                  fill="#FFFFFF"
+                                  fillOpacity="0.06"
+                                />
+                              </g>
+                            )}
+                            {/* Side lift cord / motorized indicator */}
+                            {romanIsMotorized && (
+                              <g>
+                                <rect
+                                  x={covX + covW - 18}
+                                  y={covY + 2}
+                                  width="12"
+                                  height="5"
+                                  rx="1.5"
+                                  fill="#1E5C53"
+                                />
+                              </g>
+                            )}
+                          </g>
+                        );
+                      })()
+                    ) : !isZebra ? (
                       <rect
                         x={covX + 1}
                         y={rollerBaseY}
@@ -4032,19 +4376,20 @@ export function WindowVisualizer({
 
             {/* Height line on right */}
             <line
-              x1={winX + winW + 24}
+              x1={winX + winW + 15}
               y1={winY}
-              x2={winX + winW + 24}
+              x2={winX + winW + 15}
               y2={winY + winH}
               stroke="#64748B"
               strokeWidth="1"
             />
-            <line x1={winX + winW + 19} y1={winY} x2={winX + winW + 29} y2={winY} stroke="#64748B" strokeWidth="1" />
-            <line x1={winX + winW + 19} y1={winY + winH} x2={winX + winW + 29} y2={winY + winH} stroke="#64748B" strokeWidth="1" />
+            <line x1={winX + winW + 11} y1={winY} x2={winX + winW + 19} y2={winY} stroke="#64748B" strokeWidth="1" />
+            <line x1={winX + winW + 11} y1={winY + winH} x2={winX + winW + 19} y2={winY + winH} stroke="#64748B" strokeWidth="1" />
             <text
-              x={winX + winW + 32}
+              x={winX + winW + 22}
               y={winY + winH / 2 + 4}
               textAnchor="start"
+              fontSize="9.5"
               fontWeight="600"
             >
               T {safeH}

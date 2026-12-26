@@ -295,7 +295,7 @@ export function VerticalMatrixView({ settings, onPickCell }: VerticalMatrixViewP
             </div>
           ))}
           <p className="text-[11px] text-[#525B6B] pt-2 border-t border-[#E2E5EC]">
-            Min. set komplit 100×100 cm = 1,00 m² · System Only min. L 1,60 m (rantai T 1,70 m) · Pasang Jakarta {formatRupiah(settings.rollerInstallRatePerM2)}/m² (min. {settings.rollerInstallMinM2} m² netto).
+            Min. set komplit 100×100 cm = 1,00 m² · System Only min. L 1,60 m (rantai T 1,70 m) · Pasang Surabaya {formatRupiah(settings.rollerInstallRatePerM2)}/m² (min. {settings.rollerInstallMinM2} m² netto).
           </p>
         </div>
       </div>

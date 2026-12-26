@@ -118,6 +118,32 @@ import {
   getKanopiPermanenModel,
   matchKanopiLipatCell,
 } from '../data/kanopiMatrix';
+import {
+  CURTAIN_DEFAULT_TASSEL_PER_PASANG,
+  CURTAIN_RAIL_EXTRA_CM,
+  CURTAIN_VITRASE_FULLNESS_STANDARD,
+  CURTAIN_VITRASE_WIDTH_DEFAULT,
+  calculateFabricNeeds,
+} from './curtainMeasure';
+import {
+  CurtainOpeningType,
+  CurtainPatternMatchType,
+  CurtainPatternType,
+  RomanBackingBarType,
+  RomanMotorOption,
+  RomanProductMode,
+  RomanShadeSystemId,
+  RomanTrackPurchaseMode,
+  RomanValanceStyle,
+} from '../types/gorden';
+import {
+  ROMAN_ADDONS,
+  ROMAN_MOTOR_OPTIONS,
+  getRomanBarsRow,
+  getRomanShadeRow,
+  getRomanShadeSystem,
+  getRomanTrackSpec,
+} from '../data/romanMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -202,6 +228,23 @@ export function calculateWindowItem(input: {
   includeBoxCover: boolean;
   includeInstall: boolean;
   settings: BusinessSettings;
+  // Optional Harmony Curtain Measure extensions
+  fabricWidthCm?: number;
+  allowanceCm?: number;
+  patternType?: CurtainPatternType;
+  patternMatch?: CurtainPatternMatchType;
+  patternRepeatCm?: number;
+  openingType?: CurtainOpeningType;
+  priceOverridePerMeter?: number;
+  vitraseFabricWidthCm?: number;
+  vitraseFullness?: number;
+  vitrasePriceOverridePerMeter?: number;
+  railPriceOverridePerMeter?: number;
+  railExtraCm?: number;
+  includeTassel?: boolean;
+  tasselPricePerPasang?: number;
+  includeSewingFee?: boolean;
+  installFeeOverridePerUnit?: number;
 }): CalculationResult {
   const wCm = Math.max(10, Number(input.widthCm) || 100);
   const hCm = Math.max(10, Number(input.heightCm) || 100);
@@ -212,52 +255,67 @@ export function calculateWindowItem(input: {
   const isCurtain =
     input.product.category === 'gorden' || input.product.category === 'vitrase';
 
-  const installSell = input.includeInstall ? input.settings.installFeePerUnit * qty : 0;
+  const installSellUnit =
+    input.installFeeOverridePerUnit !== undefined && input.installFeeOverridePerUnit >= 0
+      ? input.installFeeOverridePerUnit
+      : input.settings.installFeePerUnit;
+  const installSell = input.includeInstall ? installSellUnit * qty : 0;
   const installCost = input.includeInstall ? input.settings.installCostPerUnit * qty : 0;
   const bracketsCount = Math.max(2, Math.ceil(wM) + 1) * qty;
 
   if (isCurtain) {
-    const fabricWidth = input.product.fabricWidthCm || 280;
-    const pleat = Math.max(1.5, Number(input.pleatRatio) || 2.0);
-    let mainMetersPerUnit = 0;
+    const fabricWidth = input.fabricWidthCm || input.product.fabricWidthCm || 280;
+    const pleat = Math.max(1, Number(input.pleatRatio) || 2.5);
+    const allowance = input.allowanceCm !== undefined ? input.allowanceCm : 30;
+    const openingType: CurtainOpeningType = input.openingType || 'center';
+    const isOneWay = openingType !== 'center';
 
-    if (fabricWidth >= 260) {
-      // Kain lebar besar (280 cm) dipakai menyamping
-      if (hCm <= fabricWidth) {
-        mainMetersPerUnit = wM * pleat;
-      } else {
-        const extraPanels = Math.ceil(hCm / fabricWidth);
-        mainMetersPerUnit = wM * pleat * extraPanels;
-      }
-    } else {
-      // Kain standar (140 cm) dihitung per panel tinggi + kampuh 25cm
-      const panelCount = Math.ceil((wCm * pleat) / Math.max(120, fabricWidth - 5));
-      mainMetersPerUnit = panelCount * ((hCm + 25) / 100);
-    }
+    const mainDetail = calculateFabricNeeds(wCm, hCm, fabricWidth, allowance, pleat, qty, {
+      patternType: input.patternType || 'polos',
+      patternMatch: input.patternMatch || 'straight',
+      patternRepeatCm: input.patternRepeatCm || 0,
+    });
 
-    const fabricMetersMain = Math.ceil(mainMetersPerUnit * qty * 10) / 10;
-    const materialSell = Math.round(fabricMetersMain * input.product.sellPrice);
+    const fabricMetersMain = Math.round(mainDetail.totalMeter * 100) / 100;
+    const mainPricePerM =
+      input.priceOverridePerMeter !== undefined && input.priceOverridePerMeter >= 0
+        ? input.priceOverridePerMeter
+        : input.product.sellPrice;
+    const materialSell = Math.round(fabricMetersMain * mainPricePerM);
     const materialCost = Math.round(fabricMetersMain * input.product.costPrice);
 
+    const includeSewingFee = input.includeSewingFee !== false;
     const styleMultiplier =
-      input.curtainStyle === 'ripple' ? 1.15 : input.curtainStyle === 'lipit' ? 1.05 : 1.0;
-    const sewingSellMain = Math.round(
-      fabricMetersMain * input.settings.sewingSellPerMeter * styleMultiplier
-    );
-    const sewingCostMain = Math.round(
-      fabricMetersMain * input.settings.sewingCostPerMeter * styleMultiplier
-    );
+      input.curtainStyle === 'ripple'
+        ? 1.15
+        : input.curtainStyle === 'lipit'
+        ? 1.05
+        : input.curtainStyle === 'hook'
+        ? 0.9
+        : 1.0;
+    const sewingSellMain = includeSewingFee
+      ? Math.round(fabricMetersMain * input.settings.sewingSellPerMeter * styleMultiplier)
+      : 0;
+    const sewingCostMain = includeSewingFee
+      ? Math.round(fabricMetersMain * input.settings.sewingCostPerMeter * styleMultiplier)
+      : 0;
 
+    const railExtraCm = input.railExtraCm !== undefined ? input.railExtraCm : CURTAIN_RAIL_EXTRA_CM;
+    const railLengthPerUnitM = (wCm + railExtraCm) / 100;
     const railMetersMain = input.includeRail
-      ? Math.ceil(Math.max(1, wM) * qty * 10) / 10
+      ? Math.round(railLengthPerUnitM * qty * 100) / 100
       : 0;
     const railSpec = input.settings.railPrices[input.railType] || input.settings.railPrices.soka;
-    const railSell = Math.round(railMetersMain * railSpec.sellPerMeter);
+    const railPricePerM =
+      input.railPriceOverridePerMeter !== undefined && input.railPriceOverridePerMeter >= 0
+        ? input.railPriceOverridePerMeter
+        : railSpec.sellPerMeter;
+    const railSell = Math.round(railMetersMain * railPricePerM);
     const railCost = Math.round(railMetersMain * railSpec.costPerMeter);
 
     const ringsOrHooks = Math.ceil((wCm * pleat) / 16) * qty;
 
-    // Optional Vitrase (Sheer)
+    // Optional Vitrase (Sheer) using Harmony formula
     let fabricMetersSheer = 0;
     let railMetersSheer = 0;
     let sheerSell = 0;
@@ -266,33 +324,64 @@ export function calculateWindowItem(input: {
     let sewingCostSheer = 0;
 
     if (input.includeSheer && input.product.category === 'gorden' && input.sheerProduct) {
-      const sheerWidth = input.sheerProduct.fabricWidthCm || 280;
-      const sheerPleat = 2.0;
-      const sheerPerUnit =
-        sheerWidth >= 260
-          ? wM * sheerPleat * (hCm <= sheerWidth ? 1 : Math.ceil(hCm / sheerWidth))
-          : Math.ceil((wCm * sheerPleat) / Math.max(120, sheerWidth - 5)) * ((hCm + 25) / 100);
-      fabricMetersSheer = Math.ceil(sheerPerUnit * qty * 10) / 10;
-      railMetersSheer = Math.ceil(Math.max(1, wM) * qty * 10) / 10;
-      const sheerRailSpec = input.settings.railPrices.minimalis || input.settings.railPrices.soka;
-      sheerSell = Math.round(
-        fabricMetersSheer * input.sheerProduct.sellPrice +
-          railMetersSheer * sheerRailSpec.sellPerMeter
-      );
-      sheerCost = Math.round(
-        fabricMetersSheer * input.sheerProduct.costPrice +
-          railMetersSheer * sheerRailSpec.costPerMeter
-      );
-      sewingSellSheer = Math.round(fabricMetersSheer * input.settings.sewingSellPerMeter * 0.85);
-      sewingCostSheer = Math.round(fabricMetersSheer * input.settings.sewingCostPerMeter * 0.85);
+      const sheerWidth =
+        input.vitraseFabricWidthCm ||
+        input.sheerProduct.fabricWidthCm ||
+        CURTAIN_VITRASE_WIDTH_DEFAULT;
+      const sheerPleat =
+        input.vitraseFullness && input.vitraseFullness > 0
+          ? input.vitraseFullness
+          : CURTAIN_VITRASE_FULLNESS_STANDARD;
+      const vitDetail = calculateFabricNeeds(wCm, hCm, sheerWidth, allowance, sheerPleat, qty);
+      fabricMetersSheer = Math.round(vitDetail.totalMeter * 100) / 100;
+      const sheerPricePerM =
+        input.vitrasePriceOverridePerMeter !== undefined && input.vitrasePriceOverridePerMeter >= 0
+          ? input.vitrasePriceOverridePerMeter
+          : input.sheerProduct.sellPrice;
+
+      // Vitrase price per meter (+ double rail only when requested in legacy mode)
+      railMetersSheer = input.includeRail ? railMetersMain : 0;
+      sheerSell = Math.round(fabricMetersSheer * sheerPricePerM);
+      sheerCost = Math.round(fabricMetersSheer * input.sheerProduct.costPrice);
+
+      if (includeSewingFee) {
+        sewingSellSheer = Math.round(
+          fabricMetersSheer * input.settings.sewingSellPerMeter * 0.85
+        );
+        sewingCostSheer = Math.round(
+          fabricMetersSheer * input.settings.sewingCostPerMeter * 0.85
+        );
+      }
     }
+
+    // Optional Tassel & Hook (Belah Tengah = 1 pasang/unit, Satu Arah = ½ pasang = 1 pcs/unit)
+    const tasselPerPasang =
+      input.tasselPricePerPasang !== undefined && input.tasselPricePerPasang >= 0
+        ? input.tasselPricePerPasang
+        : CURTAIN_DEFAULT_TASSEL_PER_PASANG;
+    const tasselPerUnit = input.includeTassel
+      ? isOneWay
+        ? Math.round(tasselPerPasang / 2)
+        : tasselPerPasang
+      : 0;
+    const addonsSell = tasselPerUnit * qty;
+    const addonsCost = Math.round(addonsSell * 0.55);
+    const addonsLabel = input.includeTassel
+      ? isOneWay
+        ? `Tassel & Hook (${qty} pcs · satu arah)`
+        : `Tassel & Hook (${qty} pasang)`
+      : undefined;
 
     const sewingSell = sewingSellMain + sewingSellSheer;
     const sewingCost = sewingCostMain + sewingCostSheer;
 
-    const parts = [`Kain ${formatNumber(fabricMetersMain, 1)} m`];
-    if (fabricMetersSheer > 0) parts.push(`Vitrase ${formatNumber(fabricMetersSheer, 1)} m`);
-    if (railMetersMain > 0) parts.push(`Rel ${formatNumber(railMetersMain, 1)} m`);
+    const modeTag =
+      mainDetail.mode === 'panel' ? `${mainDetail.jumlahPanel} panel` : 'kain utuh';
+    const parts = [`Kain ${formatNumber(fabricMetersMain, 2)} m (${modeTag})`];
+    if (fabricMetersSheer > 0) parts.push(`Vitrase ${formatNumber(fabricMetersSheer, 2)} m`);
+    if (railMetersMain > 0) parts.push(`Rel ${formatNumber(railMetersMain, 2)} m`);
+    if (addonsSell > 0)
+      parts.push(isOneWay ? `Tassel ${qty} pcs` : `Tassel ${qty} psg`);
 
     return finalizeResult({
       actualAreaM2,
@@ -311,6 +400,9 @@ export function calculateWindowItem(input: {
       railCost,
       sewingSell,
       sewingCost,
+      addonsSell,
+      addonsCost,
+      addonsLabel,
       installSell,
       installCost,
       breakdownText: parts.join(' · '),
@@ -1481,7 +1573,7 @@ export function calculateSharpPointPvcStrip(input: {
       installCost = Math.round(installSell * 0.75);
       if (actualAreaM2 < PVC_STRIP_PRICES.installMinM2) {
         warnings.push(
-          `Pemasangan Jakarta dikenakan minimum ${PVC_STRIP_PRICES.installMinM2} m² (Rp ${formatNumber(
+          `Pemasangan Surabaya dikenakan minimum ${PVC_STRIP_PRICES.installMinM2} m² (Rp ${formatNumber(
             PVC_STRIP_PRICES.installMinM2 * PVC_STRIP_PRICES.installRatePerM2Netto,
             0
           )} netto).`
@@ -2253,7 +2345,7 @@ export function calculateSharpPointAwning(input: {
       installCost = Math.round(installSell * 0.75);
       if (actualAreaM2 < AWNING_COMPONENTS.installMinM2) {
         warnings.push(
-          `Pemasangan Jakarta dikenakan minimum ${AWNING_COMPONENTS.installMinM2} m² (Rp ${formatNumber(
+          `Pemasangan Surabaya dikenakan minimum ${AWNING_COMPONENTS.installMinM2} m² (Rp ${formatNumber(
             AWNING_COMPONENTS.installMinM2 * AWNING_COMPONENTS.installRatePerM2Netto,
             0
           )} netto).`
@@ -2389,7 +2481,7 @@ export function calculateSharpPointKanopi(input: {
       installCost = Math.round(installSell * 0.75);
       if (actualAreaM2 < KANOPI_COMMON.installMinM2) {
         warnings.push(
-          `Pemasangan Jakarta dikenakan minimum ${KANOPI_COMMON.installMinM2} m² (Rp ${formatNumber(
+          `Pemasangan Surabaya dikenakan minimum ${KANOPI_COMMON.installMinM2} m² (Rp ${formatNumber(
             KANOPI_COMMON.installMinM2 * KANOPI_COMMON.installRatePerM2Netto,
             0
           )} netto).`
@@ -2421,6 +2513,206 @@ export function calculateSharpPointKanopi(input: {
     installSell,
     installCost,
     breakdownText,
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
+export function calculateSharpPointRoman(input: {
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+  mode: RomanProductMode;
+  barsRowId: string;
+  barsChainHD: boolean;
+  shadeRowId: string;
+  shadeSystemId: RomanShadeSystemId;
+  shadeDouble: boolean;
+  shadeIncludeFuring: boolean;
+  valanceStyle: RomanValanceStyle;
+  backingBarType: RomanBackingBarType;
+  backingBarMeters: number;
+  endCupQty: number;
+  ringBarQty: number;
+  metalConnectorQty: number;
+  includeBox50Motorized: boolean;
+  motorOption: RomanMotorOption;
+  trackId: string;
+  trackPurchaseMode: RomanTrackPurchaseMode;
+  trackPaketQty: number;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const rawW = Math.max(10, Number(input.widthCm) || 100) / 100;
+  const rawH = Math.max(10, Number(input.heightCm) || 100) / 100;
+  const billedW = Math.max(1.0, rawW);
+  const billedH = Math.max(1.0, rawH);
+  const actualAreaM2 = Math.round(rawW * rawH * qty * 100) / 100;
+  const warnings: string[] = [];
+
+  const nonMotorClientDisc = input.settings.rollerClientDiscountPct;
+  const nonMotorDealerDisc = input.settings.rollerDealerDiscountPct;
+  const motorClientDisc = input.settings.rollerMotorizedClientDiscountPct;
+  const motorDealerDisc = input.settings.rollerDealerDiscountPct;
+
+  let billingQty = 0;
+  let rawNonMotorMaterial = 0;
+  let rawNonMotorAddons = 0;
+  let rawMotorAddons = 0;
+  let furingNetto = 0;
+  const descParts: string[] = [];
+
+  if (input.mode === 'bars') {
+    const row = getRomanBarsRow(input.barsRowId);
+    billingQty = Math.round(billedW * billedH * qty * 100) / 100;
+    const hasPoni = input.valanceStyle !== 'none';
+    const unitRate = hasPoni ? row.priceWithPoni : row.priceNoPoni;
+    rawNonMotorMaterial = Math.round(unitRate * billingQty);
+    descParts.push(
+      `Roman Bars ${row.label}${hasPoni ? ` + Poni ${input.valanceStyle}` : ' (Polos)'} · ${formatNumber(billingQty, 2)} m²`
+    );
+    if (rawW < 1 || rawH < 1) {
+      warnings.push(
+        `Lebar/tinggi di bawah 1,00 m otomatis dihitung minimum 1,00 m (${formatNumber(billedW, 2)} × ${formatNumber(billedH, 2)} m).`
+      );
+    }
+    if (input.barsChainHD) {
+      const hdCost = Math.round(ROMAN_ADDONS.barsChainHDPerMeterWidth * billedW * qty);
+      rawNonMotorAddons += hdCost;
+      descParts.push('Chain HD');
+    }
+  } else if (input.mode === 'shade') {
+    const row = getRomanShadeRow(input.shadeRowId);
+    const sys = getRomanShadeSystem(input.shadeSystemId);
+    billingQty = Math.round(billedW * billedH * qty * 100) / 100;
+    const baseRate = row.prices[sys.id];
+    const effectiveRate = input.shadeDouble
+      ? Math.round(baseRate * ROMAN_ADDONS.shadeDoubleFactor)
+      : baseRate;
+    rawNonMotorMaterial = Math.round(effectiveRate * billingQty);
+    descParts.push(
+      `Roman Shade ${row.name} (${sys.shortName}${input.shadeDouble ? ', Double 1,7×' : ''}) · ${formatNumber(billingQty, 2)} m²`
+    );
+    if (rawW < 1 || rawH < 1) {
+      warnings.push(
+        `Lebar/tinggi di bawah 1,00 m otomatis dihitung minimum 1,00 m (${formatNumber(billedW, 2)} × ${formatNumber(billedH, 2)} m).`
+      );
+    }
+    if (input.valanceStyle !== 'none') {
+      const poniCost = Math.round(baseRate * ROMAN_ADDONS.shadePoniFactor * billedW * qty);
+      rawNonMotorAddons += poniCost;
+      descParts.push(`Poni ${input.valanceStyle}`);
+    }
+    if (input.shadeIncludeFuring) {
+      furingNetto = Math.round(ROMAN_ADDONS.shadeFuringPerM2Netto * billingQty);
+      descParts.push('Furing (netto)');
+    }
+  } else {
+    const track = getRomanTrackSpec(input.trackId);
+    if (input.trackPurchaseMode === 'paket_10') {
+      const paketQty = Math.max(1, Math.floor(Number(input.trackPaketQty) || 1));
+      billingQty = paketQty;
+      rawNonMotorMaterial = Math.round(track.paket10Price * paketQty);
+      descParts.push(`${track.shortName} · ${paketQty} paket (10 btg + isi)`);
+    } else {
+      billingQty = Math.round(billedW * qty * 100) / 100;
+      rawNonMotorMaterial = Math.round(track.railSetPerMeter * billingQty);
+      descParts.push(`${track.shortName} · ${formatNumber(billingQty, 2)} m¹`);
+    }
+  }
+
+  // Optional non-motorized components
+  const backingMeters = Math.max(0, Number(input.backingBarMeters) || 0);
+  if (input.backingBarType !== 'none' && backingMeters > 0) {
+    const rate =
+      input.backingBarType === 'aluminium'
+        ? ROMAN_ADDONS.backingBarAluPerMeter
+        : ROMAN_ADDONS.backingBarPvcPerMeter;
+    rawNonMotorAddons += Math.round(rate * backingMeters);
+    descParts.push(`Backing ${input.backingBarType === 'aluminium' ? 'Alu' : 'PVC'} ${formatNumber(backingMeters, 1)} m¹`);
+  }
+  const endCupQty = Math.max(0, Math.floor(Number(input.endCupQty) || 0));
+  if (endCupQty > 0) {
+    rawNonMotorAddons += ROMAN_ADDONS.endCupPerPcs * endCupQty;
+    descParts.push(`End Cup ×${endCupQty}`);
+  }
+  const ringBarQty = Math.max(0, Math.floor(Number(input.ringBarQty) || 0));
+  if (ringBarQty > 0) {
+    rawNonMotorAddons += ROMAN_ADDONS.ringBarPerPcs * ringBarQty;
+    descParts.push(`Ring Bar ×${ringBarQty}`);
+  }
+  const connectorQty = Math.max(0, Math.floor(Number(input.metalConnectorQty) || 0));
+  if (connectorQty > 0) {
+    rawNonMotorAddons += ROMAN_ADDONS.metalConnector90PerPcs * connectorQty;
+    descParts.push(`Connector 90° ×${connectorQty}`);
+  }
+
+  // Motorized options (20% discount)
+  if (input.includeBox50Motorized) {
+    rawMotorAddons += Math.round(ROMAN_ADDONS.box50MotorizedPerMeter * billedW * qty);
+    descParts.push('Box 50mm Motorized');
+  }
+  if (input.motorOption !== 'none') {
+    const motor = ROMAN_MOTOR_OPTIONS.find((m) => m.id === input.motorOption);
+    if (motor && motor.pricePerUnit > 0) {
+      rawMotorAddons += motor.pricePerUnit * qty;
+      descParts.push(motor.id === 'novo_tuya' ? 'NOVO TUYA' : 'NOVO WT');
+    }
+  }
+
+  const materialSell = applyDiscount(rawNonMotorMaterial, nonMotorClientDisc);
+  const materialCost = applyDiscount(rawNonMotorMaterial, nonMotorDealerDisc);
+  const addonsSell =
+    applyDiscount(rawNonMotorAddons, nonMotorClientDisc) +
+    applyDiscount(rawMotorAddons, motorClientDisc);
+  const addonsCost =
+    applyDiscount(rawNonMotorAddons, nonMotorDealerDisc) +
+    applyDiscount(rawMotorAddons, motorDealerDisc);
+  const sewingSell = furingNetto;
+  const sewingCost = Math.round(furingNetto * 0.8);
+
+  let installSell = 0;
+  let installCost = 0;
+  if (input.includeInstall) {
+    if (input.installMode === 'per_m2') {
+      const billArea = Math.max(ROMAN_ADDONS.installMinM2, actualAreaM2);
+      installSell = Math.round(billArea * ROMAN_ADDONS.installRatePerM2Netto);
+      installCost = Math.round(installSell * 0.75);
+      if (actualAreaM2 < ROMAN_ADDONS.installMinM2) {
+        warnings.push(
+          `Pemasangan Surabaya dikenakan minimum ${ROMAN_ADDONS.installMinM2} m² (Rp ${formatNumber(
+            ROMAN_ADDONS.installMinM2 * ROMAN_ADDONS.installRatePerM2Netto,
+            0
+          )} netto).`
+        );
+      }
+    } else {
+      installSell = input.settings.installFeePerUnit * qty;
+      installCost = input.settings.installCostPerUnit * qty;
+    }
+  }
+
+  return finalizeResult({
+    actualAreaM2,
+    billingQty,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: Math.round(billedW * qty * 100) / 100,
+    railMetersSheer: 0,
+    ringsOrHooks: ringBarQty,
+    bracketsCount: Math.max(2, Math.ceil(billedW / 1.2) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: addonsSell,
+    railCost: addonsCost,
+    sewingSell,
+    sewingCost,
+    installSell,
+    installCost,
+    breakdownText: descParts.join(' · '),
     warnings: warnings.length > 0 ? warnings : undefined,
   });
 }
