@@ -104,6 +104,7 @@ import {
   calculateWindowItem,
   formatNumber,
   formatRupiah,
+  isSharpPointItem,
 } from '../utils/calculator';
 import {
   OUTDOOR_ROLLER_SYSTEM_IDS,
@@ -2196,6 +2197,7 @@ export function CalculatorView({
 
   const multiCalcSummary = useMemo(() => {
     if (!isMultiUnit) {
+      const sp = isSharpPointItem(draft);
       return {
         totalSell: calc.totalSell,
         totalCost: calc.totalCost,
@@ -2203,20 +2205,38 @@ export function CalculatorView({
         bracketsCount: calc.bracketsCount,
         estimatedProfit: calc.estimatedProfit,
         marginPercent: calc.marginPercent,
+        sharpPointUnitCount: sp ? 1 : 0,
+        sharpPointTotalSell: sp ? calc.totalSell : 0,
+        sharpPointTotalCost: sp ? calc.totalCost : 0,
+        sharpPointEstimatedProfit: sp ? calc.estimatedProfit : 0,
+        sharpPointMarginPercent: sp ? calc.marginPercent : 0,
       };
     }
     let totalSell = 0;
     let totalCost = 0;
     let actualAreaM2 = 0;
     let bracketsCount = 0;
+    let sharpPointUnitCount = 0;
+    let sharpPointTotalSell = 0;
+    let sharpPointTotalCost = 0;
     for (const e of liveRoomEntries) {
       totalSell += e.item.calc.totalSell;
       totalCost += e.item.calc.totalCost;
       actualAreaM2 += e.item.calc.actualAreaM2;
       bracketsCount += e.item.calc.bracketsCount;
+      if (isSharpPointItem(e.draft)) {
+        sharpPointUnitCount += 1;
+        sharpPointTotalSell += e.item.calc.totalSell;
+        sharpPointTotalCost += e.item.calc.totalCost;
+      }
     }
     const estimatedProfit = totalSell - totalCost;
     const marginPercent = totalSell > 0 ? Math.round((estimatedProfit / totalSell) * 100) : 0;
+    const sharpPointEstimatedProfit = sharpPointTotalSell - sharpPointTotalCost;
+    const sharpPointMarginPercent =
+      sharpPointTotalSell > 0
+        ? Math.round((sharpPointEstimatedProfit / sharpPointTotalSell) * 100)
+        : 0;
     return {
       totalSell,
       totalCost,
@@ -2224,8 +2244,17 @@ export function CalculatorView({
       bracketsCount,
       estimatedProfit,
       marginPercent,
+      sharpPointUnitCount,
+      sharpPointTotalSell,
+      sharpPointTotalCost,
+      sharpPointEstimatedProfit,
+      sharpPointMarginPercent,
     };
-  }, [isMultiUnit, liveRoomEntries, calc]);
+  }, [isMultiUnit, liveRoomEntries, calc, draft]);
+
+  const hasSharpPointInView = isMultiUnit
+    ? multiCalcSummary.sharpPointUnitCount > 0
+    : isSharpPointItem(draft);
 
   const hasIncompleteUnit = isMultiUnit
     ? liveRoomEntries.some((entry) =>
@@ -2278,39 +2307,43 @@ export function CalculatorView({
 
   return (
     <div className="space-y-5">
-      {/* 1. Header & Deskripsi */}
-      <div className="pb-3 border-b border-[#E2E5EC]">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-[#141921]">
-          {draft.editingWindowId ? 'Edit Ukuran Jendela' : 'Kalkulator & Survei'}
-        </h1>
-        <p className="text-sm text-[#525B6B] mt-0.5">
-          Hitung estimasi gorden &amp; blinds dengan cepat.
-        </p>
-      </div>
-
-      {/* 2. Mode Harga Modal - Reset */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setShowCostMargin((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-            showCostMargin
-              ? 'bg-[#E9F7EF] hover:bg-[#D7F0E3] text-[#1E5C53] border-[#B7DFC9]'
-              : 'bg-white hover:text-[#141921] hover:border-[#CBD2DC] text-[#525B6B] border-[#E2E5EC]'
-          }`}
-        >
-          {showCostMargin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          {showCostMargin ? 'Sembunyikan Modal' : 'Mode Harga Modal'}
-        </button>
+      {/* 1. Header, Deskripsi & Reset */}
+      <div className="pb-3 border-b border-[#E2E5EC] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#141921]">
+            {draft.editingWindowId ? 'Edit Ukuran Jendela' : 'Kalkulator & Survei'}
+          </h1>
+          <p className="text-sm text-[#525B6B] mt-0.5">
+            Hitung estimasi gorden &amp; blinds dengan cepat.
+          </p>
+        </div>
         <button
           type="button"
           onClick={onResetDraft}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#525B6B] bg-white border border-[#E2E5EC] rounded-lg hover:text-[#141921] hover:border-[#CBD2DC] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#525B6B] bg-white border border-[#E2E5EC] rounded-lg hover:text-[#141921] hover:border-[#CBD2DC] transition-colors whitespace-nowrap shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Reset
         </button>
       </div>
+
+      {/* 2. Mode Harga Modal (hanya muncul untuk produk SharpPoint) */}
+      {hasSharpPointInView && (
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => setShowCostMargin((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+              showCostMargin
+                ? 'bg-[#E9F7EF] hover:bg-[#D7F0E3] text-[#1E5C53] border-[#B7DFC9]'
+                : 'bg-white hover:text-[#141921] hover:border-[#CBD2DC] text-[#525B6B] border-[#E2E5EC]'
+            }`}
+          >
+            {showCostMargin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {showCostMargin ? 'Sembunyikan Modal' : 'Mode Harga Modal'}
+          </button>
+        </div>
+      )}
 
       {/* 3. Simpan ke Proyek Klien */}
       <section className="bg-white border border-[#E2E5EC] rounded-lg p-4 sm:p-5">
@@ -7241,6 +7274,9 @@ export function CalculatorView({
                             </div>
                             <div className="text-[10px] text-[#525B6B] truncate">
                               {entry.item.productNameSnapshot}
+                              {showCostMargin && !isSharpPointItem(entry.draft) && (
+                                <span className="text-[#8B93A3]"> · Tanpa modal</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -7419,21 +7455,38 @@ export function CalculatorView({
                 </div>
               </div>
 
-              {/* Optional internal cost & margin view */}
-              {showCostMargin && (
-                <div className="pt-2.5 mt-2.5 border-t border-b border-[#B7DFC9] flex items-center justify-between text-xs bg-[#E9F7EF] -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5">
-                  <div>
-                    <span className="text-[#355A55]">Modal: </span>
-                    <span className="font-mono font-medium text-[#141921] tabular-nums">
-                      {formatRupiah(isMultiUnit ? multiCalcSummary.totalCost : calc.totalCost)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[#355A55]">Est. Laba: </span>
-                    <span className="font-mono font-semibold text-[#1E5C53] tabular-nums">
-                      {formatRupiah(isMultiUnit ? multiCalcSummary.estimatedProfit : calc.estimatedProfit)} (
-                      {isMultiUnit ? multiCalcSummary.marginPercent : calc.marginPercent}%)
-                    </span>
+              {/* Optional internal cost & margin view (SharpPoint only) */}
+              {showCostMargin && hasSharpPointInView && (
+                <div className="mt-2.5 border-t border-b border-[#B7DFC9] bg-[#E9F7EF] -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5 space-y-1 text-xs">
+                  {isMultiUnit && multiCalcSummary.sharpPointUnitCount < liveRoomEntries.length && (
+                    <div className="text-[10px] font-medium text-[#355A55]">
+                      Khusus SharpPoint ({multiCalcSummary.sharpPointUnitCount} dari {liveRoomEntries.length} unit)
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[#355A55]">Modal: </span>
+                      <span className="font-mono font-medium text-[#141921] tabular-nums">
+                        {formatRupiah(
+                          isMultiUnit ? multiCalcSummary.sharpPointTotalCost : calc.totalCost
+                        )}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#355A55]">Est. Laba: </span>
+                      <span className="font-mono font-semibold text-[#1E5C53] tabular-nums">
+                        {formatRupiah(
+                          isMultiUnit
+                            ? multiCalcSummary.sharpPointEstimatedProfit
+                            : calc.estimatedProfit
+                        )}{' '}
+                        (
+                        {isMultiUnit
+                          ? multiCalcSummary.sharpPointMarginPercent
+                          : calc.marginPercent}
+                        %)
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}

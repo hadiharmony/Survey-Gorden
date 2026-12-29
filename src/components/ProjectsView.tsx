@@ -539,21 +539,28 @@ export function ProjectsView({
                   </div>
                 </div>
 
-                {/* Internal Profit Preview */}
-                <div className="pt-3 border-t border-[#E2E5EC] text-[11px] text-[#525B6B] space-y-1">
-                  <div className="flex justify-between">
-                    <span>Estimasi Total Modal</span>
-                    <span className="font-mono tabular-nums">
-                      {formatRupiah(totals.subtotalCost)}
-                    </span>
+                {/* Internal Profit Preview (SharpPoint only) */}
+                {totals.sharpPointItemCount > 0 && (
+                  <div className="pt-3 border-t border-[#E2E5EC] text-[11px] text-[#525B6B] space-y-1">
+                    {totals.sharpPointItemCount < totals.totalItemCount && (
+                      <div className="text-[10px] font-medium text-[#355A55]">
+                        Khusus SharpPoint ({totals.sharpPointItemCount} dari {totals.totalItemCount} item)
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span>Estimasi Total Modal</span>
+                      <span className="font-mono tabular-nums">
+                        {formatRupiah(totals.subtotalCost)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-semibold text-[#141921]">
+                      <span>Estimasi Laba Bersih</span>
+                      <span className="font-mono tabular-nums text-[#1E5C53]">
+                        {formatRupiah(totals.estimatedProfit)} ({totals.marginPercent}%)
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between font-semibold text-[#141921]">
-                    <span>Estimasi Laba Bersih</span>
-                    <span className="font-mono tabular-nums text-[#1E5C53]">
-                      {formatRupiah(totals.estimatedProfit)} ({totals.marginPercent}%)
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* Project notes & delete */}

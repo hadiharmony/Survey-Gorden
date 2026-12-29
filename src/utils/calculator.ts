@@ -2982,10 +2982,47 @@ export function calculateSharpPointRail(input: {
   });
 }
 
+export function isSharpPointItem(item: {
+  useRollerMatrix?: boolean;
+  useVerticalMatrix?: boolean;
+  useVenetianMatrix?: boolean;
+  useWoodenMatrix?: boolean;
+  useZebraMatrix?: boolean;
+  useMonsoonMatrix?: boolean;
+  usePvcStripMatrix?: boolean;
+  useSkylightMatrix?: boolean;
+  useJipprollMatrix?: boolean;
+  useHnhMatrix?: boolean;
+  useAwningMatrix?: boolean;
+  useKanopiMatrix?: boolean;
+  useRomanMatrix?: boolean;
+  useRailMatrix?: boolean;
+}): boolean {
+  return Boolean(
+    item.useRollerMatrix ||
+      item.useVerticalMatrix ||
+      item.useVenetianMatrix ||
+      item.useWoodenMatrix ||
+      item.useZebraMatrix ||
+      item.useMonsoonMatrix ||
+      item.usePvcStripMatrix ||
+      item.useSkylightMatrix ||
+      item.useJipprollMatrix ||
+      item.useHnhMatrix ||
+      item.useAwningMatrix ||
+      item.useKanopiMatrix ||
+      item.useRomanMatrix ||
+      item.useRailMatrix
+  );
+}
+
 export function calculateProjectTotals(project: ProjectOrder, settings: BusinessSettings) {
   let totalUnits = 0;
+  let totalItemCount = 0;
+  let sharpPointItemCount = 0;
   let subtotalSell = 0;
-  let subtotalCost = 0;
+  let sharpPointSubtotalSell = 0;
+  let sharpPointSubtotalCost = 0;
   let totalMainFabricMeters = 0;
   let totalSheerFabricMeters = 0;
   let totalRailMeters = 0;
@@ -2995,9 +3032,14 @@ export function calculateProjectTotals(project: ProjectOrder, settings: Business
   let totalBlindsM2 = 0;
 
   for (const w of project.windows) {
+    totalItemCount += 1;
     totalUnits += w.qty;
     subtotalSell += w.calc.totalSell;
-    subtotalCost += w.calc.totalCost;
+    if (isSharpPointItem(w)) {
+      sharpPointItemCount += 1;
+      sharpPointSubtotalSell += w.calc.totalSell;
+      sharpPointSubtotalCost += w.calc.totalCost;
+    }
     totalMainFabricMeters += w.calc.fabricMetersMain;
     totalSheerFabricMeters += w.calc.fabricMetersSheer;
     totalRailMeters += w.calc.railMetersMain;
@@ -3020,12 +3062,26 @@ export function calculateProjectTotals(project: ProjectOrder, settings: Business
     : 0;
   const grandTotal = afterDiscount + (Math.max(0, project.transportFee) || 0) + taxAmount;
   const balanceDue = Math.max(0, grandTotal - (Math.max(0, project.dpPaid) || 0));
-  const estimatedProfit = afterDiscount - subtotalCost;
+
+  const subtotalCost = sharpPointItemCount > 0 ? sharpPointSubtotalCost : 0;
+  const sharpPointDiscount =
+    sharpPointItemCount === 0 || subtotalSell <= 0
+      ? 0
+      : sharpPointItemCount === totalItemCount
+      ? discountAmount
+      : Math.round(discountAmount * (sharpPointSubtotalSell / subtotalSell));
+  const sharpPointAfterDiscount = Math.max(0, sharpPointSubtotalSell - sharpPointDiscount);
+  const estimatedProfit = sharpPointItemCount > 0 ? sharpPointAfterDiscount - subtotalCost : 0;
   const marginPercent =
-    afterDiscount > 0 ? Math.round((estimatedProfit / afterDiscount) * 100) : 0;
+    sharpPointItemCount > 0 && sharpPointAfterDiscount > 0
+      ? Math.round((estimatedProfit / sharpPointAfterDiscount) * 100)
+      : 0;
 
   return {
     totalUnits,
+    totalItemCount,
+    sharpPointItemCount,
+    sharpPointSubtotalSell,
     subtotalSell,
     subtotalCost,
     discountAmount,
