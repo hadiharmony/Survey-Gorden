@@ -24,6 +24,7 @@ import {
   calculateProjectTotals,
   formatNumber,
   formatRupiah,
+  groupWindowsByRoom,
   normalizeWhatsAppPhone,
 } from '../utils/calculator';
 
@@ -38,6 +39,7 @@ interface ProjectsViewProps {
   onDuplicateWindow: (projectId: string, windowItem: WindowItem) => void;
   onEditWindowInCalc: (projectId: string, windowItem: WindowItem) => void;
   onAddWindowToProject: (projectId: string) => void;
+  onAddWindowToRoom: (projectId: string, roomName: string) => void;
   onOpenNewProjectModal: () => void;
   onPrintProject: (project: ProjectOrder) => void;
   onNotify: (msg: string) => void;
@@ -54,6 +56,7 @@ export function ProjectsView({
   onDuplicateWindow,
   onEditWindowInCalc,
   onAddWindowToProject,
+  onAddWindowToRoom,
   onOpenNewProjectModal,
   onPrintProject,
   onNotify,
@@ -278,75 +281,110 @@ export function ProjectsView({
                 </div>
               ) : (
                 <div className="divide-y divide-[#E2E5EC]">
-                  {selectedProject.windows.map((w, idx) => (
-                    <div
-                      key={w.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFBFC] transition-colors"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div
-                          className="w-9 h-9 rounded border border-black/10 shrink-0 mt-0.5 fabric-weave"
-                          style={{ backgroundColor: w.colorHexSnapshot }}
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-[#141921]">
-                            <span>
-                              {idx + 1}. {w.roomName}
+                  {groupWindowsByRoom(selectedProject.windows).map((group, gIdx) => (
+                    <div key={group.key}>
+                      <div className="px-4 py-2.5 bg-[#F7F8FA] border-b border-[#EEF0F4] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-sm font-semibold text-[#141921] truncate">
+                            {gIdx + 1}. {group.roomName}
+                          </span>
+                          <span className="text-[11px] text-[#525B6B] whitespace-nowrap">
+                            {group.items.length} ukuran · {group.totalUnits} unit
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          {group.items.length > 1 && (
+                            <span className="font-mono text-xs font-semibold text-[#141921] tabular-nums">
+                              {formatRupiah(group.totalSell)}
                             </span>
-                            <span className="font-mono text-xs font-medium text-[#525B6B] tabular-nums">
-                              {w.widthCm} × {w.heightCm} cm{w.qty > 1 ? ` × ${w.qty}` : ''}
-                            </span>
-                          </div>
-                          <div className="text-xs text-[#334155] mt-0.5">
-                            {w.productNameSnapshot}
-                            {w.includeSheer && w.sheerProductNameSnapshot
-                              ? ` + ${w.sheerProductNameSnapshot}`
-                              : ''}
-                          </div>
-                          <div className="text-[11px] text-[#525B6B] mt-0.5">
-                            {w.calc.breakdownText} ·{' '}
-                            {w.mountType === 'inside' ? 'Dalam Kusen' : 'Luar Kusen'}
-                          </div>
-                          {w.notes && (
-                            <p className="text-[11px] text-[#525B6B] italic mt-1">{w.notes}</p>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => onAddWindowToRoom(selectedProject.id, group.roomName)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#1E5C53] bg-white border border-[#1E5C53]/30 hover:bg-[#1E5C53] hover:text-white rounded-md transition-colors whitespace-nowrap"
+                          >
+                            <Plus className="w-3 h-3" />
+                            Tambah Unit
+                          </button>
                         </div>
                       </div>
+                      <div className="divide-y divide-[#EEF0F4]">
+                        {group.items.map((w, idx) => (
+                          <div
+                            key={w.id}
+                            className="p-4 pl-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFBFC] transition-colors"
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div
+                                className="w-9 h-9 rounded border border-black/10 shrink-0 mt-0.5 fabric-weave"
+                                style={{ backgroundColor: w.colorHexSnapshot }}
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-[#141921]">
+                                  <span>
+                                    {w.unitLabel?.trim()
+                                      ? w.unitLabel.trim()
+                                      : group.items.length > 1
+                                      ? `Unit ${idx + 1}`
+                                      : group.roomName}
+                                  </span>
+                                  <span className="font-mono text-xs font-medium text-[#525B6B] tabular-nums">
+                                    {w.widthCm} × {w.heightCm} cm{w.qty > 1 ? ` × ${w.qty}` : ''}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-[#334155] mt-0.5">
+                                  {w.productNameSnapshot}
+                                  {w.includeSheer && w.sheerProductNameSnapshot
+                                    ? ` + ${w.sheerProductNameSnapshot}`
+                                    : ''}
+                                </div>
+                                <div className="text-[11px] text-[#525B6B] mt-0.5">
+                                  {w.calc.breakdownText} ·{' '}
+                                  {w.mountType === 'inside' ? 'Dalam Kusen' : 'Luar Kusen'}
+                                </div>
+                                {w.notes && (
+                                  <p className="text-[11px] text-[#525B6B] italic mt-1">{w.notes}</p>
+                                )}
+                              </div>
+                            </div>
 
-                      <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                        <div className="font-mono text-sm font-semibold text-[#141921] tabular-nums">
-                          {formatRupiah(w.calc.totalSell)}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onEditWindowInCalc(selectedProject.id, w)}
-                            className="p-1.5 rounded text-[#525B6B] hover:text-[#1E5C53] hover:bg-[#EEF0F4] transition-colors"
-                            title="Edit di Kalkulator"
-                            aria-label="Edit di Kalkulator"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDuplicateWindow(selectedProject.id, w)}
-                            className="p-1.5 rounded text-[#525B6B] hover:text-[#141921] hover:bg-[#EEF0F4] transition-colors"
-                            title="Duplikat jendela"
-                            aria-label="Duplikat jendela"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteWindow(selectedProject.id, w.id)}
-                            className="p-1.5 rounded text-[#525B6B] hover:text-red-600 hover:bg-red-50 transition-colors"
-                            title="Hapus jendela"
-                            aria-label="Hapus jendela"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                              <div className="font-mono text-sm font-semibold text-[#141921] tabular-nums">
+                                {formatRupiah(w.calc.totalSell)}
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => onEditWindowInCalc(selectedProject.id, w)}
+                                  className="p-1.5 rounded text-[#525B6B] hover:text-[#1E5C53] hover:bg-[#EEF0F4] transition-colors"
+                                  title="Edit di Kalkulator"
+                                  aria-label="Edit di Kalkulator"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDuplicateWindow(selectedProject.id, w)}
+                                  className="p-1.5 rounded text-[#525B6B] hover:text-[#141921] hover:bg-[#EEF0F4] transition-colors"
+                                  title="Duplikat ke ruangan yang sama"
+                                  aria-label="Duplikat ke ruangan yang sama"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteWindow(selectedProject.id, w.id)}
+                                  className="p-1.5 rounded text-[#525B6B] hover:text-red-600 hover:bg-red-50 transition-colors"
+                                  title="Hapus jendela"
+                                  aria-label="Hapus jendela"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}
@@ -641,23 +679,32 @@ export function ProjectsView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E5EC]">
-                  {selectedProject.windows.map((w) => (
-                    <tr key={w.id}>
-                      <td className="py-2.5 pr-3 font-medium text-[#141921]">{w.roomName}</td>
-                      <td className="py-2.5 px-3 text-[#334155]">{w.productNameSnapshot}</td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        {w.widthCm} × {w.heightCm} cm
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">{w.qty}</td>
-                      <td className="py-2.5 pl-3 text-[#525B6B]">
-                        {w.calc.breakdownText}
-                        {w.calc.railMetersMain > 0
-                          ? ` · Rel ${formatNumber(w.calc.railMetersMain, 1)} m`
-                          : ''}
-                        {w.notes ? ` · ${w.notes}` : ''}
-                      </td>
-                    </tr>
-                  ))}
+                  {groupWindowsByRoom(selectedProject.windows).flatMap((group) =>
+                    group.items.map((w, iIdx) => (
+                      <tr key={w.id}>
+                        <td className="py-2.5 pr-3">
+                          <div className="font-medium text-[#141921]">{group.roomName}</div>
+                          {(w.unitLabel?.trim() || group.items.length > 1) && (
+                            <div className="text-[11px] text-[#525B6B]">
+                              {w.unitLabel?.trim() || `Unit ${iIdx + 1}`}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-[#334155]">{w.productNameSnapshot}</td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          {w.widthCm} × {w.heightCm} cm
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">{w.qty}</td>
+                        <td className="py-2.5 pl-3 text-[#525B6B]">
+                          {w.calc.breakdownText}
+                          {w.calc.railMetersMain > 0
+                            ? ` · Rel ${formatNumber(w.calc.railMetersMain, 1)} m`
+                            : ''}
+                          {w.notes ? ` · ${w.notes}` : ''}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

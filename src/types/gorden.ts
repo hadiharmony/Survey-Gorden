@@ -329,6 +329,15 @@ export type RomanMotorOption = 'none' | 'novo_wt' | 'novo_tuya';
 export type RomanBackingBarType = 'none' | 'pvc' | 'aluminium';
 export type RomanTrackPurchaseMode = 'per_meter' | 'paket_10';
 
+/* ---------- SharpPoint Curtain Tracks & Rails (Hal. 24–33) ---------- */
+export type RailCatalogMode = 'manual' | 'motorized' | 'dekoratif';
+export type RailPurchaseUnit = 'per_meter' | 'per_batang' | 'paket_20' | 'batang_kosong';
+export type RailMotorBrand = 'somfy' | 'raex' | 'novo' | 'stage';
+export type RailDecorativeBrand = 'forta' | 'vipo';
+export type RailDecorativeFinish = 'standard' | 'metallic'; // Forta: Brown/White/Black vs Silver/Gold; Vipo: White/Brown vs Silver/Gold
+export type RailDecorativeStyle = 'polos' | 'garis';
+export type RailBendingToolId = 'none' | 'flexi_std' | 'flexi_hd';
+
 export interface MonsoonGridColumn {
   id: MonsoonBackingColId;
   label: string;
@@ -380,9 +389,18 @@ export interface CalculationResult {
   recommendedSystemId?: RollerSystemId;
 }
 
+export interface RoomDimensionUnit {
+  id: string;
+  label: string;
+  widthCm: number;
+  heightCm: number;
+  qty: number;
+}
+
 export interface WindowItem {
   id: string;
   roomName: string;
+  unitLabel?: string;
   widthCm: number;
   heightCm: number;
   qty: number;
@@ -552,6 +570,29 @@ export interface WindowItem {
   romanTrackId?: string;
   romanTrackPurchaseMode?: RomanTrackPurchaseMode;
   romanTrackPaketQty?: number;
+  // SharpPoint Curtain Tracks & Rails (Hal. 24–33) metadata
+  useRailMatrix?: boolean;
+  railMode?: RailCatalogMode;
+  railManualId?: string;
+  railManualVariantId?: string;
+  railPurchaseUnit?: RailPurchaseUnit;
+  railManualUnitQty?: number;
+  railCurved?: boolean;
+  railBendingToolId?: RailBendingToolId;
+  railMotorBrand?: RailMotorBrand;
+  railMotorTrackId?: string;
+  railMotorId?: string;
+  railControllerId?: string;
+  railSnakeFold?: boolean;
+  railMotorInstallArea?: 'surabaya' | 'bodetabek' | 'none';
+  railDecoBrand?: RailDecorativeBrand;
+  railDecoFinish?: RailDecorativeFinish;
+  railDecoStyle?: RailDecorativeStyle;
+  railDecoRodQty?: number;
+  railDecoEndCapType?: 'polos' | 'aster';
+  railDecoEndCapQty?: number;
+  railDecoBracketQty?: number;
+  railDecoRingQty?: number;
   // Harmony Curtain Measure (Umum — Gorden Kain) metadata
   curtainFabricWidthOption?: CurtainFabricWidthOption;
   curtainCustomFabricWidthCm?: number;

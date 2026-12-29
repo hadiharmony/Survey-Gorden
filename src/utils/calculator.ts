@@ -17,6 +17,7 @@ import {
   VerticalMotorOption,
   VerticalSlatSize,
   VerticalSystemId,
+  WindowItem,
   WoodenMotorOption,
   WoodenVariant,
   ZebraMatrixRow,
@@ -144,6 +145,26 @@ import {
   getRomanShadeSystem,
   getRomanTrackSpec,
 } from '../data/romanMatrix';
+import {
+  RailBendingToolId,
+  RailCatalogMode,
+  RailDecorativeBrand,
+  RailDecorativeFinish,
+  RailDecorativeStyle,
+  RailMotorBrand,
+  RailPurchaseUnit,
+} from '../types/gorden';
+import {
+  DECORATIVE_RAILS,
+  MOTORIZED_BRAND_LABELS,
+  RAIL_BENDING_TOOLS,
+  RAIL_COMMON,
+  getControllerItem,
+  getManualRail,
+  getManualRailVariant,
+  getMotorItem,
+  getMotorTrack,
+} from '../data/railMatrix';
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -323,10 +344,10 @@ export function calculateWindowItem(input: {
     let sewingSellSheer = 0;
     let sewingCostSheer = 0;
 
-    if (input.includeSheer && input.product.category === 'gorden' && input.sheerProduct) {
+    if (input.includeSheer && input.product.category === 'gorden') {
       const sheerWidth =
         input.vitraseFabricWidthCm ||
-        input.sheerProduct.fabricWidthCm ||
+        input.sheerProduct?.fabricWidthCm ||
         CURTAIN_VITRASE_WIDTH_DEFAULT;
       const sheerPleat =
         input.vitraseFullness && input.vitraseFullness > 0
@@ -337,12 +358,12 @@ export function calculateWindowItem(input: {
       const sheerPricePerM =
         input.vitrasePriceOverridePerMeter !== undefined && input.vitrasePriceOverridePerMeter >= 0
           ? input.vitrasePriceOverridePerMeter
-          : input.sheerProduct.sellPrice;
+          : input.sheerProduct?.sellPrice || 0;
 
       // Vitrase price per meter (+ double rail only when requested in legacy mode)
       railMetersSheer = input.includeRail ? railMetersMain : 0;
       sheerSell = Math.round(fabricMetersSheer * sheerPricePerM);
-      sheerCost = Math.round(fabricMetersSheer * input.sheerProduct.costPrice);
+      sheerCost = Math.round(fabricMetersSheer * (input.sheerProduct?.costPrice || 0));
 
       if (includeSewingFee) {
         sewingSellSheer = Math.round(
@@ -2717,6 +2738,247 @@ export function calculateSharpPointRoman(input: {
   });
 }
 
+export function calculateSharpPointRail(input: {
+  widthCm: number;
+  qty: number;
+  mode: RailCatalogMode;
+  manualId: string;
+  manualVariantId: string;
+  purchaseUnit: RailPurchaseUnit;
+  manualUnitQty: number;
+  curved: boolean;
+  bendingToolId: RailBendingToolId;
+  motorBrand: RailMotorBrand;
+  motorTrackId: string;
+  motorId: string;
+  controllerId: string;
+  snakeFold: boolean;
+  motorInstallArea: 'surabaya' | 'bodetabek' | 'none';
+  decoBrand: RailDecorativeBrand;
+  decoFinish: RailDecorativeFinish;
+  decoStyle: RailDecorativeStyle;
+  decoRodQty: number;
+  decoEndCapType: 'polos' | 'aster';
+  decoEndCapQty: number;
+  decoBracketQty: number;
+  decoRingQty: number;
+  includeInstall: boolean;
+  installMode: 'per_m2' | 'per_unit';
+  settings: BusinessSettings;
+}): CalculationResult {
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1));
+  const rawW = Math.max(10, Number(input.widthCm) || 100) / 100;
+  const warnings: string[] = [];
+
+  const nonMotorClientDisc = input.settings.rollerClientDiscountPct;
+  const nonMotorDealerDisc = input.settings.rollerDealerDiscountPct;
+  const motorClientDisc = input.settings.rollerMotorizedClientDiscountPct;
+
+  let billingQty = 0;
+  let railMetersMain = 0;
+  let rawNonMotorMaterial = 0;
+  let rawMotorMaterial = 0;
+  let rawNettoAddons = 0;
+  let installSell = 0;
+  let installCost = 0;
+  const descParts: string[] = [];
+
+  if (input.mode === 'manual') {
+    const prod = getManualRail(input.manualId);
+    const variant = getManualRailVariant(prod, input.manualVariantId);
+    const unitQty = Math.max(1, Math.floor(Number(input.manualUnitQty) || 1));
+
+    if (input.purchaseUnit === 'per_meter') {
+      const billedW = Math.max(prod.minOrderM, rawW);
+      billingQty = Math.round(billedW * qty * 100) / 100;
+      railMetersMain = billingQty;
+      let rate = variant.perMeter || 0;
+      if (input.curved && variant.perMeterCurved) {
+        rate = variant.perMeterCurved;
+        descParts.push(`${prod.name} (Lengkung)`);
+      } else if (input.curved && variant.allowCurve25x) {
+        rate = Math.round(rate * 2.5);
+        descParts.push(`${prod.name} ${variant.label} (Lengkung 2,5×)`);
+      } else {
+        descParts.push(`${prod.name} · ${variant.label}`);
+      }
+      rawNonMotorMaterial = Math.round(rate * billingQty);
+      descParts.push(`${formatNumber(billingQty, 2)} m¹`);
+      if (rawW < prod.minOrderM) {
+        warnings.push(
+          `Minimum order ${prod.name} adalah ${formatNumber(prod.minOrderM, 2)} m — otomatis dihitung ${formatNumber(prod.minOrderM, 2)} m.`
+        );
+      }
+    } else if (input.purchaseUnit === 'per_batang' && variant.perBatang) {
+      billingQty = unitQty;
+      railMetersMain = unitQty * 6;
+      rawNonMotorMaterial = variant.perBatang * unitQty;
+      descParts.push(`${prod.name} (${variant.label}) · ${unitQty} btg komplit (@6m)`);
+    } else if (input.purchaseUnit === 'paket_20' && variant.paket20) {
+      billingQty = unitQty;
+      railMetersMain = unitQty * 120;
+      rawNonMotorMaterial = variant.paket20 * unitQty;
+      descParts.push(`${prod.name} (${variant.label}) · ${unitQty} paket (20 btg)`);
+    } else if (input.purchaseUnit === 'batang_kosong' && variant.batangKosong) {
+      billingQty = unitQty;
+      railMetersMain = unitQty * 6;
+      rawNonMotorMaterial = variant.batangKosong * unitQty;
+      descParts.push(`${prod.name} (${variant.label}) · ${unitQty} btg kosong (@6m)`);
+    } else {
+      const billedW = Math.max(prod.minOrderM, rawW);
+      billingQty = Math.round(billedW * qty * 100) / 100;
+      railMetersMain = billingQty;
+      rawNonMotorMaterial = Math.round((variant.perMeter || 0) * billingQty);
+      descParts.push(`${prod.name} · ${formatNumber(billingQty, 2)} m¹`);
+    }
+
+    if (input.bendingToolId !== 'none') {
+      const tool = RAIL_BENDING_TOOLS.find((t) => t.id === input.bendingToolId);
+      if (tool && tool.priceNetto > 0) {
+        rawNettoAddons += tool.priceNetto;
+        descParts.push(tool.id === 'flexi_hd' ? 'Alat Lengkung HD (netto)' : 'Alat Lengkung Std (netto)');
+      }
+    }
+
+    if (input.includeInstall) {
+      if (input.installMode === 'per_m2') {
+        const billM = Math.max(RAIL_COMMON.installManualMinM, railMetersMain);
+        installSell = Math.round(billM * RAIL_COMMON.installManualPerMeterNetto);
+        installCost = Math.round(installSell * 0.75);
+        if (railMetersMain < RAIL_COMMON.installManualMinM) {
+          warnings.push(
+            `Pemasangan Surabaya dikenakan minimum ${RAIL_COMMON.installManualMinM} m¹ (Rp ${formatNumber(
+              RAIL_COMMON.installManualMinM * RAIL_COMMON.installManualPerMeterNetto,
+              0
+            )} netto).`
+          );
+        }
+      } else {
+        installSell = input.settings.installFeePerUnit * qty;
+        installCost = input.settings.installCostPerUnit * qty;
+      }
+    }
+  } else if (input.mode === 'motorized') {
+    const track = getMotorTrack(input.motorTrackId);
+    const motor = getMotorItem(input.motorId);
+    const ctrl = getControllerItem(input.controllerId);
+    const billedW = Math.max(track.minChargeM, rawW);
+    billingQty = Math.round(billedW * qty * 100) / 100;
+    railMetersMain = billingQty;
+
+    let trackUnit = track.pricePerMeter;
+    if (input.curved) {
+      trackUnit = Math.round(trackUnit * (1 + RAIL_COMMON.motorizedCurvedPct));
+    }
+    rawMotorMaterial += Math.round(trackUnit * billingQty);
+    if (input.snakeFold) {
+      rawMotorMaterial += Math.round(RAIL_COMMON.motorizedSnakeFoldPerMeter * billingQty);
+    }
+    rawMotorMaterial += motor.price * qty;
+    if (ctrl) {
+      rawMotorMaterial += ctrl.price * qty;
+    }
+
+    descParts.push(
+      `${MOTORIZED_BRAND_LABELS[track.brand]} ${track.name}${input.curved ? ' (Lengkung +60%)' : ''}${input.snakeFold ? ' + Snake Fold' : ''} · ${formatNumber(billingQty, 2)} m¹`,
+      motor.name
+    );
+    if (ctrl) descParts.push(ctrl.name);
+
+    if (rawW < track.minChargeM) {
+      warnings.push(
+        `Minimum charge order ${track.name} adalah ${formatNumber(track.minChargeM, 1)} m — otomatis dihitung ${formatNumber(track.minChargeM, 1)} m.`
+      );
+    }
+
+    if (input.motorInstallArea === 'surabaya') {
+      installSell = RAIL_COMMON.installMotorSurabayaPerSetNetto * qty;
+      installCost = Math.round(installSell * 0.78);
+    } else if (input.motorInstallArea === 'bodetabek') {
+      installSell = RAIL_COMMON.installMotorBodetabekPerSetNetto * qty;
+      installCost = Math.round(installSell * 0.78);
+    }
+  } else {
+    // Decorative Rods: Forta (Hal. 32) & Vipo (Hal. 33)
+    const spec = DECORATIVE_RAILS[input.decoBrand];
+    const finish = spec.finishes[input.decoFinish];
+    const rodQty = Math.max(1, Math.floor(Number(input.decoRodQty) || 1));
+    const endCapQty = Math.max(0, Math.floor(Number(input.decoEndCapQty) || 0));
+    const bracketQty = Math.max(0, Math.floor(Number(input.decoBracketQty) || 0));
+    const ringQty = Math.max(0, Math.floor(Number(input.decoRingQty) || 0));
+
+    const rodPrice = input.decoStyle === 'garis' ? finish.rodGaris : finish.rodPolos;
+    const endCapUnit =
+      input.decoEndCapType === 'aster' && finish.endCapAster
+        ? finish.endCapAster
+        : finish.endCapPolos;
+
+    billingQty = rodQty;
+    railMetersMain = rodQty * 6;
+    rawNonMotorMaterial =
+      rodPrice * rodQty +
+      endCapUnit * endCapQty +
+      finish.bracket * bracketQty +
+      finish.ring * ringQty;
+
+    descParts.push(
+      `${spec.name} ${input.decoStyle === 'garis' ? 'Garis' : 'Polos'} (${finish.label}) · ${rodQty} btg`
+    );
+    if (endCapQty > 0) descParts.push(`Endcap ×${endCapQty}`);
+    if (bracketQty > 0) descParts.push(`Bracket ×${bracketQty}`);
+    if (ringQty > 0) descParts.push(`Ring ×${ringQty}`);
+
+    if (input.includeInstall) {
+      if (input.installMode === 'per_m2') {
+        const billM = Math.max(RAIL_COMMON.installManualMinM, rawW * qty);
+        installSell = Math.round(billM * RAIL_COMMON.installManualPerMeterNetto);
+        installCost = Math.round(installSell * 0.75);
+        if (rawW * qty < RAIL_COMMON.installManualMinM) {
+          warnings.push(
+            `Pemasangan Surabaya dikenakan minimum ${RAIL_COMMON.installManualMinM} m¹ (Rp ${formatNumber(
+              RAIL_COMMON.installManualMinM * RAIL_COMMON.installManualPerMeterNetto,
+              0
+            )} netto).`
+          );
+        }
+      } else {
+        installSell = input.settings.installFeePerUnit * qty;
+        installCost = input.settings.installCostPerUnit * qty;
+      }
+    }
+  }
+
+  const materialSell =
+    applyDiscount(rawNonMotorMaterial, nonMotorClientDisc) +
+    applyDiscount(rawMotorMaterial, motorClientDisc);
+  const materialCost = applyDiscount(rawNonMotorMaterial + rawMotorMaterial, nonMotorDealerDisc);
+  const addonsSell = rawNettoAddons;
+  const addonsCost = Math.round(rawNettoAddons * 0.85);
+
+  return finalizeResult({
+    actualAreaM2: Math.round(rawW * qty * 100) / 100,
+    billingQty,
+    fabricMetersMain: 0,
+    fabricMetersSheer: 0,
+    railMetersMain: Math.round(railMetersMain * 100) / 100,
+    railMetersSheer: 0,
+    ringsOrHooks: input.mode === 'dekoratif' ? Math.max(0, Math.floor(Number(input.decoRingQty) || 0)) : 0,
+    bracketsCount: input.mode === 'dekoratif' ? Math.max(0, Math.floor(Number(input.decoBracketQty) || 0)) : Math.max(2, Math.ceil(rawW / 1.2) + 1) * qty,
+    materialSell,
+    materialCost,
+    sheerSell: 0,
+    sheerCost: 0,
+    railSell: addonsSell,
+    railCost: addonsCost,
+    sewingSell: 0,
+    sewingCost: 0,
+    installSell,
+    installCost,
+    breakdownText: descParts.join(' · '),
+    warnings: warnings.length > 0 ? warnings : undefined,
+  });
+}
+
 export function calculateProjectTotals(project: ProjectOrder, settings: BusinessSettings) {
   let totalUnits = 0;
   let subtotalSell = 0;
@@ -2779,6 +3041,41 @@ export function calculateProjectTotals(project: ProjectOrder, settings: Business
   };
 }
 
+export interface RoomGroup {
+  key: string;
+  roomName: string;
+  items: WindowItem[];
+  totalUnits: number;
+  totalSell: number;
+}
+
+export function groupWindowsByRoom(windows: WindowItem[]): RoomGroup[] {
+  const groups: RoomGroup[] = [];
+  const byKey = new Map<string, RoomGroup>();
+
+  for (const w of windows) {
+    const cleanName = (w.roomName || 'Jendela Baru').trim();
+    const key = cleanName.toLowerCase();
+    let grp = byKey.get(key);
+    if (!grp) {
+      grp = {
+        key,
+        roomName: cleanName,
+        items: [],
+        totalUnits: 0,
+        totalSell: 0,
+      };
+      byKey.set(key, grp);
+      groups.push(grp);
+    }
+    grp.items.push(w);
+    grp.totalUnits += Math.max(1, Number(w.qty) || 1);
+    grp.totalSell += w.calc.totalSell;
+  }
+
+  return groups;
+}
+
 export function buildWhatsAppQuoteMessage(
   project: ProjectOrder,
   settings: BusinessSettings
@@ -2795,16 +3092,36 @@ export function buildWhatsAppQuoteMessage(
   lines.push('');
   lines.push('*RINCIAN PESANAN:*');
 
-  project.windows.forEach((w, idx) => {
-    lines.push(
-      `${idx + 1}. *${w.roomName}* (${w.widthCm}×${w.heightCm} cm, ${w.qty} unit)`
-    );
-    lines.push(`   ${w.productNameSnapshot}`);
-    if (w.includeSheer && w.sheerProductNameSnapshot) {
-      lines.push(`   + Vitrase: ${w.sheerProductNameSnapshot}`);
+  const roomGroups = groupWindowsByRoom(project.windows);
+  roomGroups.forEach((group, gIdx) => {
+    if (group.items.length === 1) {
+      const w = group.items[0];
+      const unitSuffix = w.unitLabel?.trim() ? ` — ${w.unitLabel.trim()}` : '';
+      lines.push(
+        `${gIdx + 1}. *${group.roomName}${unitSuffix}* (${w.widthCm}×${w.heightCm} cm, ${w.qty} unit)`
+      );
+      lines.push(`   ${w.productNameSnapshot}`);
+      if (w.includeSheer && w.sheerProductNameSnapshot) {
+        lines.push(`   + Vitrase: ${w.sheerProductNameSnapshot}`);
+      }
+      lines.push(`   ${w.calc.breakdownText}`);
+      lines.push(`   Harga: *${formatRupiah(w.calc.totalSell)}*`);
+    } else {
+      lines.push(`${gIdx + 1}. *${group.roomName}* (${group.items.length} ukuran, ${group.totalUnits} unit)`);
+      group.items.forEach((w, iIdx) => {
+        const subLabel = w.unitLabel?.trim() || `Unit ${iIdx + 1}`;
+        lines.push(
+          `   ${gIdx + 1}.${iIdx + 1} ${subLabel} (${w.widthCm}×${w.heightCm} cm, ${w.qty} unit)`
+        );
+        lines.push(`      ${w.productNameSnapshot}`);
+        if (w.includeSheer && w.sheerProductNameSnapshot) {
+          lines.push(`      + Vitrase: ${w.sheerProductNameSnapshot}`);
+        }
+        lines.push(`      ${w.calc.breakdownText}`);
+        lines.push(`      Harga: ${formatRupiah(w.calc.totalSell)}`);
+      });
+      lines.push(`   Subtotal ${group.roomName}: *${formatRupiah(group.totalSell)}*`);
     }
-    lines.push(`   ${w.calc.breakdownText}`);
-    lines.push(`   Harga: *${formatRupiah(w.calc.totalSell)}*`);
   });
 
   lines.push('');

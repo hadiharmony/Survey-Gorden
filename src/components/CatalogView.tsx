@@ -22,6 +22,9 @@ import {
   KanopiPermanenModel,
   RomanShadeSystemId,
   RomanValanceStyle,
+  RailDecorativeBrand,
+  RailDecorativeFinish,
+  RailMotorBrand,
 } from '../types/gorden';
 import { formatRupiah } from '../utils/calculator';
 import { HERO_LIVING_IMAGE } from '../data/seedData';
@@ -40,6 +43,7 @@ import { HnhMatrixView } from './HnhMatrixView';
 import { AwningMatrixView } from './AwningMatrixView';
 import { KanopiMatrixView } from './KanopiMatrixView';
 import { RomanMatrixView } from './RomanMatrixView';
+import { RailMatrixView } from './RailMatrixView';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
@@ -86,6 +90,9 @@ interface CatalogViewProps {
   onPickRomanBars: (rowId: string, valance: RomanValanceStyle) => void;
   onPickRomanShade: (rowId: string, systemId: RomanShadeSystemId) => void;
   onPickRomanTrack: (trackId: string) => void;
+  onPickRailManual: (railId: string, variantId: string) => void;
+  onPickRailMotorized: (brand: RailMotorBrand, trackId: string, motorId: string) => void;
+  onPickRailDecorative: (brand: RailDecorativeBrand, finish: RailDecorativeFinish) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -138,6 +145,9 @@ export function CatalogView({
   onPickRomanBars,
   onPickRomanShade,
   onPickRomanTrack,
+  onPickRailManual,
+  onPickRailMotorized,
+  onPickRailDecorative,
 }: CatalogViewProps) {
   const [catalogMode, setCatalogMode] = useState<
     | 'umum'
@@ -155,6 +165,7 @@ export function CatalogView({
     | 'awning'
     | 'kanopi'
     | 'roman'
+    | 'rail'
   >('sharppoint');
   const [filterCat, setFilterCat] = useState<'all' | ProductCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -404,6 +415,17 @@ export function CatalogView({
         </button>
         <button
           type="button"
+          onClick={() => setCatalogMode('rail')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            catalogMode === 'rail'
+              ? 'bg-white text-[#141921] shadow-xs'
+              : 'text-[#525B6B] hover:text-[#141921]'
+          }`}
+        >
+          Rel / Rail
+        </button>
+        <button
+          type="button"
           onClick={() => setCatalogMode('umum')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
             catalogMode === 'umum'
@@ -451,6 +473,13 @@ export function CatalogView({
           onPickBarsRow={onPickRomanBars}
           onPickShadeRow={onPickRomanShade}
           onPickTrack={onPickRomanTrack}
+        />
+      ) : catalogMode === 'rail' ? (
+        <RailMatrixView
+          settings={settings}
+          onPickManual={onPickRailManual}
+          onPickMotorized={onPickRailMotorized}
+          onPickDecorative={onPickRailDecorative}
         />
       ) : (
         <>

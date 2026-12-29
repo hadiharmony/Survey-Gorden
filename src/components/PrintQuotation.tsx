@@ -1,5 +1,6 @@
+import { Fragment } from 'react';
 import { BusinessSettings, ProjectOrder } from '../types/gorden';
-import { calculateProjectTotals, formatRupiah } from '../utils/calculator';
+import { calculateProjectTotals, formatRupiah, groupWindowsByRoom } from '../utils/calculator';
 
 interface PrintQuotationProps {
   project: ProjectOrder | null;
@@ -66,28 +67,54 @@ export function PrintQuotation({ project, settings }: PrintQuotationProps) {
           </tr>
         </thead>
         <tbody>
-          {project.windows.map((w, idx) => (
-            <tr key={w.id} className="border-b border-[#E2E5EC] align-top">
-              <td className="py-2.5 px-2 font-mono tabular-nums">{idx + 1}</td>
-              <td className="py-2.5 px-2">
-                <div className="font-semibold text-[#141921]">{w.roomName}</div>
-                <div className="text-[#334155] mt-0.5">{w.productNameSnapshot}</div>
-                {w.includeSheer && w.sheerProductNameSnapshot && (
-                  <div className="text-[#525B6B]">+ Vitrase: {w.sheerProductNameSnapshot}</div>
-                )}
-                {w.notes && <div className="text-[#525B6B] italic mt-0.5">{w.notes}</div>}
-              </td>
-              <td className="py-2.5 px-2 text-right font-mono tabular-nums whitespace-nowrap">
-                {w.widthCm} × {w.heightCm}
-              </td>
-              <td className="py-2.5 px-2 text-right font-mono tabular-nums">{w.qty}</td>
-              <td className="py-2.5 px-2 text-right text-[#334155] max-w-[160px]">
-                {w.calc.breakdownText}
-              </td>
-              <td className="py-2.5 px-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap">
-                {formatRupiah(w.calc.totalSell)}
-              </td>
-            </tr>
+          {groupWindowsByRoom(project.windows).map((group, gIdx) => (
+            <Fragment key={group.key}>
+              {group.items.length > 1 && (
+                <tr className="bg-[#F9FAFB] border-b border-[#E2E5EC]">
+                  <td className="py-1.5 px-2 font-mono font-semibold text-[#141921]">{gIdx + 1}</td>
+                  <td colSpan={4} className="py-1.5 px-2 font-semibold text-[#141921]">
+                    {group.roomName}{' '}
+                    <span className="font-normal text-[#525B6B]">
+                      ({group.items.length} ukuran · {group.totalUnits} unit)
+                    </span>
+                  </td>
+                  <td className="py-1.5 px-2 text-right font-mono font-semibold text-[#141921] tabular-nums whitespace-nowrap">
+                    {formatRupiah(group.totalSell)}
+                  </td>
+                </tr>
+              )}
+              {group.items.map((w, iIdx) => (
+                <tr key={w.id} className="border-b border-[#E2E5EC] align-top">
+                  <td className="py-2.5 px-2 font-mono tabular-nums">
+                    {group.items.length > 1 ? `${gIdx + 1}.${iIdx + 1}` : gIdx + 1}
+                  </td>
+                  <td className="py-2.5 px-2">
+                    <div className="font-semibold text-[#141921]">
+                      {group.items.length > 1
+                        ? w.unitLabel?.trim() || `Unit ${iIdx + 1}`
+                        : w.unitLabel?.trim()
+                        ? `${group.roomName} — ${w.unitLabel.trim()}`
+                        : group.roomName}
+                    </div>
+                    <div className="text-[#334155] mt-0.5">{w.productNameSnapshot}</div>
+                    {w.includeSheer && w.sheerProductNameSnapshot && (
+                      <div className="text-[#525B6B]">+ Vitrase: {w.sheerProductNameSnapshot}</div>
+                    )}
+                    {w.notes && <div className="text-[#525B6B] italic mt-0.5">{w.notes}</div>}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono tabular-nums whitespace-nowrap">
+                    {w.widthCm} × {w.heightCm}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono tabular-nums">{w.qty}</td>
+                  <td className="py-2.5 px-2 text-right text-[#334155] max-w-[160px]">
+                    {w.calc.breakdownText}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap">
+                    {formatRupiah(w.calc.totalSell)}
+                  </td>
+                </tr>
+              ))}
+            </Fragment>
           ))}
         </tbody>
       </table>

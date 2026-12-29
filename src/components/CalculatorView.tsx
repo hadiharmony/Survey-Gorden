@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Copy,
   Eye,
   EyeOff,
   Plus,
   RotateCcw,
   Save,
   Search,
+  Trash2,
 } from 'lucide-react';
 import {
   BusinessSettings,
@@ -65,6 +67,13 @@ import {
   RomanShadeSystemId,
   RomanTrackPurchaseMode,
   RomanValanceStyle,
+  RailBendingToolId,
+  RailCatalogMode,
+  RailDecorativeBrand,
+  RailDecorativeFinish,
+  RailDecorativeStyle,
+  RailMotorBrand,
+  RailPurchaseUnit,
   VenetianColorCombo,
   VenetianMotorOption,
   VerticalMotorOption,
@@ -82,6 +91,7 @@ import {
   calculateSharpPointJipproll,
   calculateSharpPointMonsoon,
   calculateSharpPointPvcStrip,
+  calculateSharpPointRail,
   calculateSharpPointRoller,
   calculateSharpPointRollerOutdoor,
   calculateSharpPointRoman,
@@ -205,6 +215,15 @@ import {
   getRomanShadeSystem,
   getRomanTrackSpec,
 } from '../data/romanMatrix';
+import { RailCalculatorPanel } from './RailCalculatorPanel';
+import {
+  DECORATIVE_RAILS,
+  MOTORIZED_BRAND_LABELS,
+  RAIL_COMMON,
+  getManualRail,
+  getManualRailVariant,
+  getMotorTrack,
+} from '../data/railMatrix';
 import {
   CURTAIN_FULLNESS_STANDARD,
   CURTAIN_VITRASE_WIDTH_DEFAULT,
@@ -216,6 +235,7 @@ import {
 export interface CalculatorDraft {
   editingWindowId: string | null;
   roomName: string;
+  unitLabel: string;
   widthCm: number;
   heightCm: number;
   qty: number;
@@ -382,6 +402,29 @@ export interface CalculatorDraft {
   romanTrackId: string;
   romanTrackPurchaseMode: RomanTrackPurchaseMode;
   romanTrackPaketQty: number;
+  // SharpPoint Curtain Tracks / Rail (Hal. 24–33) fields
+  useRailMatrix: boolean;
+  railMode: RailCatalogMode;
+  railManualId: string;
+  railManualVariantId: string;
+  railPurchaseUnit: RailPurchaseUnit;
+  railManualUnitQty: number;
+  railCurved: boolean;
+  railBendingToolId: RailBendingToolId;
+  railMotorBrand: RailMotorBrand;
+  railMotorTrackId: string;
+  railMotorId: string;
+  railControllerId: string;
+  railSnakeFold: boolean;
+  railMotorInstallArea: 'surabaya' | 'bodetabek' | 'none';
+  railDecoBrand: RailDecorativeBrand;
+  railDecoFinish: RailDecorativeFinish;
+  railDecoStyle: RailDecorativeStyle;
+  railDecoRodQty: number;
+  railDecoEndCapType: 'polos' | 'aster';
+  railDecoEndCapQty: number;
+  railDecoBracketQty: number;
+  railDecoRingQty: number;
   // Harmony Curtain Measure (Umum — Gorden Kain) fields
   curtainFabricWidthOption: CurtainFabricWidthOption;
   curtainCustomFabricWidthCm?: number;
@@ -410,6 +453,12 @@ export interface CalculatorDraft {
   notes: string;
 }
 
+export interface RoomQueueEntry {
+  id: string;
+  draft: CalculatorDraft;
+  item: WindowItem;
+}
+
 interface CalculatorViewProps {
   catalog: CatalogItem[];
   projects: ProjectOrder[];
@@ -420,7 +469,13 @@ interface CalculatorViewProps {
   draft: CalculatorDraft;
   onChangeDraft: (patch: Partial<CalculatorDraft>) => void;
   onResetDraft: () => void;
-  onSaveWindow: (projectId: string, item: WindowItem, isEdit: boolean) => void;
+  roomQueue: RoomQueueEntry[];
+  activeUnitId: string | null;
+  onAddRoomUnit: (currentItem: WindowItem) => void;
+  onSwitchRoomUnit: (targetId: string, currentItem: WindowItem) => void;
+  onDuplicateRoomUnit: (targetId: string, currentItem: WindowItem) => void;
+  onRemoveRoomUnit: (targetId: string, currentItem: WindowItem) => void;
+  onSaveWindow: (projectId: string, items: WindowItem[], isEdit: boolean) => void;
   onOpenProject: (projectId: string) => void;
 }
 
@@ -434,6 +489,12 @@ export function CalculatorView({
   draft,
   onChangeDraft,
   onResetDraft,
+  roomQueue,
+  activeUnitId,
+  onAddRoomUnit,
+  onSwitchRoomUnit,
+  onDuplicateRoomUnit,
+  onRemoveRoomUnit,
   onSaveWindow,
   onOpenProject,
 }: CalculatorViewProps) {
@@ -671,7 +732,27 @@ export function CalculatorView({
     !draft.useHnhMatrix &&
     !draft.useAwningMatrix &&
     !draft.useKanopiMatrix &&
+    !draft.useRailMatrix &&
     draft.useRomanMatrix;
+  const isRailMode =
+    !draft.useRollerMatrix &&
+    !draft.useVerticalMatrix &&
+    !draft.useVenetianMatrix &&
+    !draft.useWoodenMatrix &&
+    !draft.useZebraMatrix &&
+    !draft.useMonsoonMatrix &&
+    !draft.usePvcStripMatrix &&
+    !draft.useSkylightMatrix &&
+    !draft.useJipprollMatrix &&
+    !draft.useHnhMatrix &&
+    !draft.useAwningMatrix &&
+    !draft.useKanopiMatrix &&
+    !draft.useRomanMatrix &&
+    draft.useRailMatrix;
+  const railManualSpec = getManualRail(draft.railManualId);
+  const railManualVariant = getManualRailVariant(railManualSpec, draft.railManualVariantId);
+  const railMotorTrackSpec = getMotorTrack(draft.railMotorTrackId);
+  const railDecoSpec = DECORATIVE_RAILS[draft.railDecoBrand];
   const romanBarsRow = getRomanBarsRow(draft.romanBarsRowId);
   const romanShadeRow = getRomanShadeRow(draft.romanShadeRowId);
   const romanShadeSys = getRomanShadeSystem(draft.romanShadeSystemId);
@@ -752,7 +833,8 @@ export function CalculatorView({
     isHnhMode ||
     isAwningMode ||
     isKanopiMode ||
-    isRomanMode;
+    isRomanMode ||
+    isRailMode;
   const isCurtain =
     !isAnyMatrixMode &&
     (selectedProduct.category === 'gorden' || selectedProduct.category === 'vitrase');
@@ -1048,6 +1130,47 @@ export function CalculatorView({
         inStock: true,
       };
     }
+    if (isRailMode) {
+      const colorHex =
+        draft.customFabricColor ||
+        (draft.railMode === 'manual'
+          ? railManualVariant.colorHex
+          : draft.railMode === 'motorized'
+          ? '#D1D5DB'
+          : draft.railDecoFinish === 'metallic'
+          ? '#C8A44A'
+          : '#8B7355');
+      const decoFinishSpec = railDecoSpec.finishes[draft.railDecoFinish];
+      const rawRate =
+        draft.railMode === 'manual'
+          ? railManualVariant.perMeter ?? railManualVariant.perBatang ?? 0
+          : draft.railMode === 'motorized'
+          ? railMotorTrackSpec.pricePerMeter
+          : draft.railDecoStyle === 'polos'
+          ? decoFinishSpec.rodPolos
+          : decoFinishSpec.rodGaris;
+      const disc =
+        draft.railMode === 'motorized'
+          ? settings.rollerMotorizedClientDiscountPct
+          : settings.rollerClientDiscountPct;
+      return {
+        id: `rail-${draft.railMode}`,
+        code: draft.railMode === 'manual' ? 'RLM' : draft.railMode === 'motorized' ? 'RLMT' : 'RLD',
+        name:
+          draft.railMode === 'manual'
+            ? `${railManualSpec.name} (${railManualVariant.label})`
+            : draft.railMode === 'motorized'
+            ? `${MOTORIZED_BRAND_LABELS[draft.railMotorBrand]} ${railMotorTrackSpec.name}`
+            : `${railDecoSpec.name} (${decoFinishSpec.label})`,
+        category: 'gorden',
+        unit: 'meter',
+        costPrice: applyDiscount(rawRate, settings.rollerDealerDiscountPct),
+        sellPrice: applyDiscount(rawRate, disc),
+        colorHex,
+        opacityLevel: 'Blackout',
+        inStock: true,
+      };
+    }
     return selectedProduct;
   }, [
     isRollerMode,
@@ -1064,6 +1187,16 @@ export function CalculatorView({
     isAwningMode,
     isKanopiMode,
     isRomanMode,
+    isRailMode,
+    draft.railMode,
+    draft.railMotorBrand,
+    draft.railDecoFinish,
+    draft.railDecoStyle,
+    railManualSpec,
+    railManualVariant,
+    railMotorTrackSpec,
+    railDecoSpec,
+    settings.rollerMotorizedClientDiscountPct,
     draft.romanMode,
     draft.romanValanceStyle,
     romanBarsRow,
@@ -1112,14 +1245,47 @@ export function CalculatorView({
     settings.rollerClientDiscountPct,
   ]);
 
-  const calc = useMemo(() => {
-    if (isRollerMode) {
-      return calculateSharpPointRoller({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
-        row: selectedRollerRow,
-        systemId: draft.rollerSystemId,
+  const computeCalcForDimensions = useCallback(
+    (wCm: number, hCm: number, uQty: number) => {
+      const missingDims = isRailMode ? !wCm || wCm <= 0 : !wCm || wCm <= 0 || !hCm || hCm <= 0;
+      if (missingDims) {
+        return {
+          actualAreaM2: 0,
+          billingQty: 0,
+          fabricMetersMain: 0,
+          fabricMetersSheer: 0,
+          railMetersMain: 0,
+          railMetersSheer: 0,
+          ringsOrHooks: 0,
+          bracketsCount: 0,
+          materialSell: 0,
+          materialCost: 0,
+          sheerSell: 0,
+          sheerCost: 0,
+          railSell: 0,
+          railCost: 0,
+          sewingSell: 0,
+          sewingCost: 0,
+          addonsSell: 0,
+          addonsCost: 0,
+          installSell: 0,
+          installCost: 0,
+          totalSell: 0,
+          totalCost: 0,
+          estimatedProfit: 0,
+          marginPercent: 0,
+          breakdownText: isRailMode
+            ? 'Isi lebar rel terlebih dahulu.'
+            : 'Isi ukuran lebar & tinggi untuk melihat estimasi.',
+        };
+      }
+      if (isRollerMode) {
+        return calculateSharpPointRoller({
+          widthCm: wCm,
+          heightCm: hCm,
+          qty: uQty,
+          row: selectedRollerRow,
+          systemId: draft.rollerSystemId,
         fabricCode: draft.rollerFabricCode || selectedRollerRow.codes[0],
         includeInstall: draft.includeInstall,
         installMode: draft.rollerInstallMode,
@@ -1128,9 +1294,9 @@ export function CalculatorView({
     }
     if (isRollerOutdoorMode) {
       return calculateSharpPointRollerOutdoor({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         row: selectedRollerRow,
         systemId: draft.rollerSystemId,
         fabricCode: draft.rollerFabricCode || selectedRollerRow.codes[0],
@@ -1153,9 +1319,9 @@ export function CalculatorView({
     }
     if (isVerticalMode) {
       return calculateSharpPointVertical({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         row: selectedVerticalRow,
         systemId: draft.verticalSystemId,
         slatSize: draft.verticalSlatSize,
@@ -1172,9 +1338,9 @@ export function CalculatorView({
     }
     if (isVenetianMode) {
       return calculateSharpPointVenetian({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         variant: selectedVenetianVariant,
         colorCombo: draft.venetianColorCombo,
         holdDownQty: draft.venetianHoldDownQty,
@@ -1188,9 +1354,9 @@ export function CalculatorView({
     }
     if (isWoodenMode) {
       return calculateSharpPointWooden({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         variant: selectedWoodenVariant,
         upgradeBox35: draft.woodenUpgradeBox35,
         motorOption: draft.woodenMotorOption,
@@ -1202,9 +1368,9 @@ export function CalculatorView({
     }
     if (isZebraMode) {
       return calculateSharpPointZebra({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         row: selectedZebraRow,
         systemId: effectiveZebraSystemId,
         includeInstall: draft.includeInstall,
@@ -1214,9 +1380,9 @@ export function CalculatorView({
     }
     if (isMonsoonMode) {
       return calculateSharpPointMonsoon({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         mode: draft.monsoonMode,
         tubeId: draft.monsoonTubeId,
         jointId: draft.monsoonJointId,
@@ -1237,9 +1403,9 @@ export function CalculatorView({
     }
     if (isPvcStripMode) {
       return calculateSharpPointPvcStrip({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         model: draft.pvcStripModel,
         overlap: draft.pvcStripOverlap,
         includeCoverPlate: draft.pvcStripIncludeCoverPlate,
@@ -1252,9 +1418,9 @@ export function CalculatorView({
     }
     if (isSkylightMode) {
       return calculateSharpPointSkylight({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         model: draft.skylightModel,
         fabricId: draft.skylightFabricId,
         motorId: draft.skylightMotorId,
@@ -1277,9 +1443,9 @@ export function CalculatorView({
     }
     if (isJipprollMode) {
       return calculateSharpPointJipproll({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         model: draft.jipprollModel,
         operation: draft.jipprollOperation,
         stickId: draft.jipprollStickId,
@@ -1294,9 +1460,9 @@ export function CalculatorView({
     }
     if (isHnhMode) {
       return calculateSharpPointHnh({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         profileId: draft.hnhProfileId,
         shape: draft.hnhShape,
         sideDepthCm: draft.hnhSideDepthCm,
@@ -1322,9 +1488,9 @@ export function CalculatorView({
     }
     if (isAwningMode) {
       return calculateSharpPointAwning({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         operation: draft.awningOperation,
         motorId: draft.awningMotorId,
         includeBoxCover: draft.awningIncludeBoxCover,
@@ -1342,9 +1508,9 @@ export function CalculatorView({
     }
     if (isKanopiMode) {
       return calculateSharpPointKanopi({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         kind: draft.kanopiKind,
         lipatModel: draft.kanopiLipatModel,
         permanenModel: draft.kanopiPermanenModel,
@@ -1358,9 +1524,9 @@ export function CalculatorView({
     }
     if (isRomanMode) {
       return calculateSharpPointRoman({
-        widthCm: draft.widthCm,
-        heightCm: draft.heightCm,
-        qty: draft.qty,
+        widthCm: wCm,
+        heightCm: hCm,
+        qty: uQty,
         mode: draft.romanMode,
         barsRowId: draft.romanBarsRowId,
         barsChainHD: draft.romanBarsChainHD,
@@ -1379,6 +1545,36 @@ export function CalculatorView({
         trackId: draft.romanTrackId,
         trackPurchaseMode: draft.romanTrackPurchaseMode,
         trackPaketQty: draft.romanTrackPaketQty,
+        includeInstall: draft.includeInstall,
+        installMode: draft.rollerInstallMode,
+        settings,
+      });
+    }
+    if (isRailMode) {
+      return calculateSharpPointRail({
+        widthCm: wCm,
+        qty: uQty,
+        mode: draft.railMode,
+        manualId: draft.railManualId,
+        manualVariantId: draft.railManualVariantId,
+        purchaseUnit: draft.railPurchaseUnit,
+        manualUnitQty: draft.railManualUnitQty,
+        curved: draft.railCurved,
+        bendingToolId: draft.railBendingToolId,
+        motorBrand: draft.railMotorBrand,
+        motorTrackId: draft.railMotorTrackId,
+        motorId: draft.railMotorId,
+        controllerId: draft.railControllerId,
+        snakeFold: draft.railSnakeFold,
+        motorInstallArea: draft.railMotorInstallArea,
+        decoBrand: draft.railDecoBrand,
+        decoFinish: draft.railDecoFinish,
+        decoStyle: draft.railDecoStyle,
+        decoRodQty: draft.railDecoRodQty,
+        decoEndCapType: draft.railDecoEndCapType,
+        decoEndCapQty: draft.railDecoEndCapQty,
+        decoBracketQty: draft.railDecoBracketQty,
+        decoRingQty: draft.railDecoRingQty,
         includeInstall: draft.includeInstall,
         installMode: draft.rollerInstallMode,
         settings,
@@ -1405,16 +1601,16 @@ export function CalculatorView({
     );
 
     return calculateWindowItem({
-      widthCm: draft.widthCm,
-      heightCm: draft.heightCm,
-      qty: draft.qty,
+      widthCm: wCm,
+      heightCm: hCm,
+      qty: uQty,
       product: selectedProduct,
       pleatRatio: resolvedFullness,
       curtainStyle: draft.curtainStyle,
       railType: draft.railType,
       includeRail: draft.includeRail,
       includeSheer: draft.includeSheer,
-      sheerProduct: selectedSheer,
+      sheerProduct: undefined,
       includeBoxCover: draft.includeBoxCover,
       includeInstall: draft.includeInstall,
       settings,
@@ -1450,6 +1646,7 @@ export function CalculatorView({
     isAwningMode,
     isKanopiMode,
     isRomanMode,
+    isRailMode,
     hnhHomeProduct,
     selectedProduct,
     selectedRollerRow,
@@ -1462,14 +1659,40 @@ export function CalculatorView({
     settings,
   ]);
 
+  const calc = useMemo(
+    () => computeCalcForDimensions(draft.widthCm, draft.heightCm, draft.qty),
+    [computeCalcForDimensions, draft.widthCm, draft.heightCm, draft.qty]
+  );
+
+  const isMultiUnit = !draft.editingWindowId && roomQueue.length > 1;
+
   const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0] || null;
 
-  const handleSaveToProject = () => {
-    let targetProjectId = activeProject?.id;
-    if (!targetProjectId) {
-      targetProjectId = onCreateQuickProject('Survei Baru', '', '');
+  const existingRoomNames = useMemo(() => {
+    if (!activeProject) return [];
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const w of activeProject.windows) {
+      const clean = (w.roomName || '').trim();
+      const key = clean.toLowerCase();
+      if (clean && !seen.has(key)) {
+        seen.add(key);
+        names.push(clean);
+      }
     }
+    return names;
+  }, [activeProject]);
 
+  const existingInCurrentRoom = useMemo(() => {
+    if (!activeProject) return 0;
+    const key = draft.roomName.trim().toLowerCase();
+    if (!key) return 0;
+    return activeProject.windows.filter(
+      (w) => (w.roomName || '').trim().toLowerCase() === key && w.id !== draft.editingWindowId
+    ).length;
+  }, [activeProject, draft.roomName, draft.editingWindowId]);
+
+  const buildCurrentWindowItem = (idOverride?: string): WindowItem => {
     const rollerCodeLabel = draft.rollerFabricCode || selectedRollerRow.codes[0] || '';
     const rollerProductName = selectedRollerRow.isSystemOnly
       ? `SharpPoint System Only · ${selectedRollerSystem.shortName}`
@@ -1491,21 +1714,7 @@ export function CalculatorView({
     const zebraProductName = selectedZebraRow.isSystemOnly
       ? `SharpPoint ${selectedZebraFamily.name} System Only · ${selectedZebraSystem.shortName}`
       : `SharpPoint ${selectedZebraFamily.name} ${selectedZebraRow.series} · ${selectedZebraSystem.shortName}`;
-    const monsoonProductName =
-      draft.monsoonMode === 'grid'
-        ? `SharpPoint Monsoon (${monsoonMatch.row.widthLabel} × ${monsoonMatch.col.label} · ${monsoonMatch.row.hardwareSpec})`
-        : draft.monsoonMode === 'roller_xl'
-        ? 'SharpPoint Monsoon Roller Type XL + Spring (0,6mm PVC)'
-        : 'SharpPoint Monsoon Roller Type + Spring Oversize 50mm';
-    const pvcStripProductName =
-      draft.pvcStripModel === 'reguler'
-        ? `SharpPoint PVC Strip Curtain Reguler 20cm (2,5mm · ${pvcStripCount} daun)`
-        : `SharpPoint PVC Strip Curtain Magnetic 35cm (${pvcStripCount} daun)`;
-
     const rollerOutdoorProductName = `SharpPoint Roller Outdoor ${selectedRollerRow.label} · ${selectedRollerSystem.shortName}`;
-    const skylightProductName = `SharpPoint Skylight ${
-      draft.skylightModel === 'roman' ? 'Roman' : 'Flat'
-    } (${skylightMatch.row.widthLabel} × ${skylightMatch.col.label})`;
     const jipprollProductName = `SharpPoint ${jipprollSpec.name} (${
       draft.jipprollOperation === 'motorized' ? 'Motorized' : 'Manual'
     })`;
@@ -1516,15 +1725,6 @@ export function CalculatorView({
         ? 'L Type'
         : 'Lurus';
     const hnhProductName = `SharpPoint ${hnhProfile.shortName} H&H (${hnhShapeTag})`;
-    const awningProductName = `SharpPoint Awning (${awningMatch.row.widthLabel} × ${awningMatch.col.label} · ${
-      draft.awningOperation === 'motorized' ? 'Motorized' : 'Manual'
-    })`;
-    const kanopiProductName =
-      draft.kanopiKind === 'lipat'
-        ? `SharpPoint Kanopi Lipat ${
-            draft.kanopiLipatModel === 'lengkung' ? 'Lengkung' : 'Standart'
-          } (${kanopiLipatMatch.row.widthLabel} × ${kanopiLipatMatch.col.label})`
-        : `SharpPoint Kanopi Permanen ${kanopiPermanenModel.shortName} · ${kanopiFrameSpec.shortLabel}`;
     const romanProductName =
       draft.romanMode === 'bars'
         ? `SharpPoint Roman Bars ${romanBarsRow.label}${
@@ -1533,13 +1733,64 @@ export function CalculatorView({
         : draft.romanMode === 'shade'
         ? `SharpPoint Roman Shade ${romanShadeRow.name} (${romanShadeSys.shortName})`
         : `SharpPoint ${romanTrackSpec.shortName}`;
+    const railProductName =
+      draft.railMode === 'manual'
+        ? `SharpPoint ${railManualSpec.name} (${railManualVariant.label})`
+        : draft.railMode === 'motorized'
+        ? `Motorized ${MOTORIZED_BRAND_LABELS[draft.railMotorBrand]} ${railMotorTrackSpec.name}`
+        : `Rel Dekoratif ${railDecoSpec.name} (${railDecoSpec.finishes[draft.railDecoFinish].label}/${draft.railDecoStyle})`;
 
-    const windowItem: WindowItem = {
-      id: draft.editingWindowId || `win-${Date.now()}`,
-      roomName: draft.roomName.trim() || 'Jendela Baru',
-      widthCm: Math.max(10, Number(draft.widthCm) || 100),
-      heightCm: Math.max(10, Number(draft.heightCm) || 100),
-      qty: Math.max(1, Math.floor(Number(draft.qty) || 1)),
+    const roomClean = draft.roomName.trim() || 'Jendela Baru';
+    const unitW = Math.max(10, Number(draft.widthCm) || 100);
+    const unitH = Math.max(10, Number(draft.heightCm) || 100);
+    const unitQty = Math.max(1, Math.floor(Number(draft.qty) || 1));
+    const unitCalc = calc;
+
+    const unitMonsoonMatch = isMonsoonMode ? matchMonsoonGridCell(unitW, unitH) : monsoonMatch;
+    const unitPvcStripCount = isPvcStripMode
+      ? computePvcStripCount(unitW, draft.pvcStripModel, draft.pvcStripOverlap)
+      : pvcStripCount;
+    const unitSkylightMatch = isSkylightMode
+      ? matchSkylightGridCell(draft.skylightModel, unitW, unitH)
+      : skylightMatch;
+    const unitAwningMatch = isAwningMode ? matchAwningGridCell(unitW, unitH) : awningMatch;
+    const unitKanopiLipatMatch =
+      isKanopiMode && draft.kanopiKind === 'lipat'
+        ? matchKanopiLipatCell(unitW, unitH)
+        : kanopiLipatMatch;
+
+    const monsoonProductName =
+      draft.monsoonMode === 'grid'
+        ? `SharpPoint Monsoon (${unitMonsoonMatch.row.widthLabel} × ${unitMonsoonMatch.col.label} · ${unitMonsoonMatch.row.hardwareSpec})`
+        : draft.monsoonMode === 'roller_xl'
+        ? 'SharpPoint Monsoon Roller Type XL + Spring (0,6mm PVC)'
+        : 'SharpPoint Monsoon Roller Type + Spring Oversize 50mm';
+    const pvcStripProductName =
+      draft.pvcStripModel === 'reguler'
+        ? `SharpPoint PVC Strip Curtain Reguler 20cm (2,5mm · ${unitPvcStripCount} daun)`
+        : `SharpPoint PVC Strip Curtain Magnetic 35cm (${unitPvcStripCount} daun)`;
+    const skylightProductName = `SharpPoint Skylight ${
+      draft.skylightModel === 'roman' ? 'Roman' : 'Flat'
+    } (${unitSkylightMatch.row.widthLabel} × ${unitSkylightMatch.col.label})`;
+    const awningProductName = `SharpPoint Awning (${unitAwningMatch.row.widthLabel} × ${unitAwningMatch.col.label} · ${
+      draft.awningOperation === 'motorized' ? 'Motorized' : 'Manual'
+    })`;
+    const kanopiProductName =
+      draft.kanopiKind === 'lipat'
+        ? `SharpPoint Kanopi Lipat ${
+            draft.kanopiLipatModel === 'lengkung' ? 'Lengkung' : 'Standart'
+          } (${unitKanopiLipatMatch.row.widthLabel} × ${unitKanopiLipatMatch.col.label})`
+        : `SharpPoint Kanopi Permanen ${kanopiPermanenModel.shortName} · ${kanopiFrameSpec.shortLabel}`;
+
+    const cleanUnitLabel = draft.unitLabel.trim();
+
+    return {
+      id: idOverride || draft.editingWindowId || `win-${Date.now()}`,
+      roomName: roomClean,
+      unitLabel: cleanUnitLabel || undefined,
+      widthCm: unitW,
+      heightCm: unitH,
+      qty: unitQty,
       mountType: draft.mountType,
       productId: isRollerMode || isRollerOutdoorMode
         ? selectedRollerRow.id
@@ -1567,6 +1818,8 @@ export function CalculatorView({
         ? `kanopi-${draft.kanopiKind}`
         : isRomanMode
         ? `roman-${draft.romanMode}`
+        : isRailMode
+        ? `rail-${draft.railMode}`
         : selectedProduct.id,
       productNameSnapshot: isRollerMode
         ? rollerProductName
@@ -1596,6 +1849,8 @@ export function CalculatorView({
         ? kanopiProductName
         : isRomanMode
         ? romanProductName
+        : isRailMode
+        ? railProductName
         : selectedProduct.name,
       category:
         isRollerMode ||
@@ -1608,7 +1863,7 @@ export function CalculatorView({
         isKanopiMode ||
         isRomanMode
         ? 'roller'
-        : isHnhMode
+        : isHnhMode || isRailMode
         ? 'gorden'
         : isVerticalMode
         ? 'vertical'
@@ -1653,6 +1908,14 @@ export function CalculatorView({
             : draft.romanMode === 'shade'
             ? romanShadeRow.colorHex
             : '#D5C7B6'
+          : isRailMode
+          ? draft.railMode === 'manual'
+            ? railManualVariant.colorHex
+            : draft.railMode === 'motorized'
+            ? '#D1D5DB'
+            : draft.railDecoFinish === 'metallic'
+            ? '#C8A44A'
+            : '#8B7355'
           : selectedProduct.colorHex),
       pleatRatio: draft.pleatRatio,
       curtainStyle: draft.curtainStyle,
@@ -1660,19 +1923,12 @@ export function CalculatorView({
       includeRail: isCurtain || isHnhMode ? (isHnhMode ? true : draft.includeRail) : false,
       includeSheer:
         !isAnyMatrixMode && selectedProduct.category === 'gorden' ? draft.includeSheer : false,
-      sheerProductId:
-        !isAnyMatrixMode &&
-        selectedProduct.category === 'gorden' &&
-        draft.includeSheer &&
-        selectedSheer
-          ? selectedSheer.id
-          : undefined,
+      sheerProductId: undefined,
       sheerProductNameSnapshot:
         !isAnyMatrixMode &&
         selectedProduct.category === 'gorden' &&
-        draft.includeSheer &&
-        selectedSheer
-          ? selectedSheer.name
+        draft.includeSheer
+          ? draft.curtainVitraseCode.trim() || 'Vitrase'
           : undefined,
       includeBoxCover: isRollerMode || isRollerOutdoorMode
         ? draft.rollerSystemId === 'cover_box'
@@ -1847,6 +2103,28 @@ export function CalculatorView({
       romanTrackId: isRomanMode ? draft.romanTrackId : undefined,
       romanTrackPurchaseMode: isRomanMode ? draft.romanTrackPurchaseMode : undefined,
       romanTrackPaketQty: isRomanMode ? draft.romanTrackPaketQty : undefined,
+      useRailMatrix: isRailMode,
+      railMode: isRailMode ? draft.railMode : undefined,
+      railManualId: isRailMode ? draft.railManualId : undefined,
+      railManualVariantId: isRailMode ? draft.railManualVariantId : undefined,
+      railPurchaseUnit: isRailMode ? draft.railPurchaseUnit : undefined,
+      railManualUnitQty: isRailMode ? draft.railManualUnitQty : undefined,
+      railCurved: isRailMode ? draft.railCurved : undefined,
+      railBendingToolId: isRailMode ? draft.railBendingToolId : undefined,
+      railMotorBrand: isRailMode ? draft.railMotorBrand : undefined,
+      railMotorTrackId: isRailMode ? draft.railMotorTrackId : undefined,
+      railMotorId: isRailMode ? draft.railMotorId : undefined,
+      railControllerId: isRailMode ? draft.railControllerId : undefined,
+      railSnakeFold: isRailMode ? draft.railSnakeFold : undefined,
+      railMotorInstallArea: isRailMode ? draft.railMotorInstallArea : undefined,
+      railDecoBrand: isRailMode ? draft.railDecoBrand : undefined,
+      railDecoFinish: isRailMode ? draft.railDecoFinish : undefined,
+      railDecoStyle: isRailMode ? draft.railDecoStyle : undefined,
+      railDecoRodQty: isRailMode ? draft.railDecoRodQty : undefined,
+      railDecoEndCapType: isRailMode ? draft.railDecoEndCapType : undefined,
+      railDecoEndCapQty: isRailMode ? draft.railDecoEndCapQty : undefined,
+      railDecoBracketQty: isRailMode ? draft.railDecoBracketQty : undefined,
+      railDecoRingQty: isRailMode ? draft.railDecoRingQty : undefined,
       curtainFabricWidthOption: !isAnyMatrixMode ? draft.curtainFabricWidthOption : undefined,
       curtainCustomFabricWidthCm: !isAnyMatrixMode ? draft.curtainCustomFabricWidthCm : undefined,
       curtainFullnessOption: !isAnyMatrixMode ? draft.curtainFullnessOption : undefined,
@@ -1877,10 +2155,106 @@ export function CalculatorView({
         ? draft.curtainInstallFeeOverridePerUnit
         : undefined,
       notes: draft.notes.trim(),
-      calc,
+      calc: unitCalc,
     };
+  };
 
-    onSaveWindow(targetProjectId, windowItem, Boolean(draft.editingWindowId));
+  const currentWindowItem = buildCurrentWindowItem();
+
+  const liveRoomEntries = useMemo<RoomQueueEntry[]>(() => {
+    if (!isMultiUnit) return [];
+    const sharedRoom = draft.roomName.trim() || 'Jendela Baru';
+    return roomQueue.map((entry, idx) => {
+      if (entry.id === activeUnitId) {
+        const label = draft.unitLabel.trim() || `Unit ${idx + 1}`;
+        return {
+          id: entry.id,
+          draft: { ...draft, roomName: sharedRoom },
+          item: { ...currentWindowItem, id: entry.item.id, roomName: sharedRoom, unitLabel: label },
+        };
+      }
+      return {
+        ...entry,
+        draft: { ...entry.draft, roomName: sharedRoom },
+        item: { ...entry.item, roomName: sharedRoom },
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMultiUnit, roomQueue, activeUnitId, draft, calc]);
+
+  const totalRoomUnitsCount = useMemo(() => {
+    if (!isMultiUnit) return Math.max(1, Math.floor(Number(draft.qty) || 1));
+    return liveRoomEntries.reduce(
+      (sum, e) => sum + Math.max(1, Math.floor(Number(e.item.qty) || 1)),
+      0
+    );
+  }, [isMultiUnit, liveRoomEntries, draft.qty]);
+
+  const multiCalcSummary = useMemo(() => {
+    if (!isMultiUnit) {
+      return {
+        totalSell: calc.totalSell,
+        totalCost: calc.totalCost,
+        actualAreaM2: calc.actualAreaM2,
+        bracketsCount: calc.bracketsCount,
+        estimatedProfit: calc.estimatedProfit,
+        marginPercent: calc.marginPercent,
+      };
+    }
+    let totalSell = 0;
+    let totalCost = 0;
+    let actualAreaM2 = 0;
+    let bracketsCount = 0;
+    for (const e of liveRoomEntries) {
+      totalSell += e.item.calc.totalSell;
+      totalCost += e.item.calc.totalCost;
+      actualAreaM2 += e.item.calc.actualAreaM2;
+      bracketsCount += e.item.calc.bracketsCount;
+    }
+    const estimatedProfit = totalSell - totalCost;
+    const marginPercent = totalSell > 0 ? Math.round((estimatedProfit / totalSell) * 100) : 0;
+    return {
+      totalSell,
+      totalCost,
+      actualAreaM2,
+      bracketsCount,
+      estimatedProfit,
+      marginPercent,
+    };
+  }, [isMultiUnit, liveRoomEntries, calc]);
+
+  const hasIncompleteUnit = isMultiUnit
+    ? liveRoomEntries.some((entry) =>
+        entry.draft.useRailMatrix
+          ? entry.item.widthCm <= 0
+          : entry.item.widthCm <= 0 || entry.item.heightCm <= 0
+      )
+    : isRailMode
+    ? draft.widthCm <= 0
+    : draft.widthCm <= 0 || draft.heightCm <= 0;
+
+  const handleSaveToProject = () => {
+    if (hasIncompleteUnit) return;
+    let targetProjectId = activeProject?.id;
+    if (!targetProjectId) {
+      targetProjectId = onCreateQuickProject('Survei Baru', '', '');
+    }
+
+    const baseNow = Date.now();
+    const sharedRoom = draft.roomName.trim() || 'Jendela Baru';
+
+    if (isMultiUnit) {
+      const itemsToSave: WindowItem[] = liveRoomEntries.map((entry, idx) => ({
+        ...entry.item,
+        id: `win-${baseNow}-${idx}`,
+        roomName: sharedRoom,
+        unitLabel: entry.item.unitLabel?.trim() || `Unit ${idx + 1}`,
+      }));
+      onSaveWindow(targetProjectId, itemsToSave, false);
+    } else {
+      const single = buildCurrentWindowItem(draft.editingWindowId || `win-${baseNow}`);
+      onSaveWindow(targetProjectId, [single], Boolean(draft.editingWindowId));
+    }
   };
 
   const handleQuickProjectSubmit = (e: React.FormEvent) => {
@@ -1899,39 +2273,126 @@ export function CalculatorView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Compact context bar: link directly to active survey project */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E5EC]">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#141921]">
-            {draft.editingWindowId ? 'Edit Ukuran Jendela' : 'Kalkulator & Survei'}
-          </h1>
-          <p className="text-sm text-[#525B6B] mt-0.5">
-            Hitung kebutuhan kain, rel, dan luas blinds otomatis langsung di lokasi survei.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowCostMargin((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#525B6B] bg-white border border-[#E2E5EC] rounded-lg hover:text-[#141921] hover:border-[#CBD2DC] transition-colors whitespace-nowrap shrink-0"
-          >
-            {showCostMargin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            {showCostMargin ? 'Sembunyikan Modal' : 'Mode Harga Modal'}
-          </button>
-          <button
-            type="button"
-            onClick={onResetDraft}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#525B6B] bg-white border border-[#E2E5EC] rounded-lg hover:text-[#141921] hover:border-[#CBD2DC] transition-colors whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset
-          </button>
-        </div>
+    <div className="space-y-5">
+      {/* 1. Header & Deskripsi */}
+      <div className="pb-3 border-b border-[#E2E5EC]">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-[#141921]">
+          {draft.editingWindowId ? 'Edit Ukuran Jendela' : 'Kalkulator & Survei'}
+        </h1>
+        <p className="text-sm text-[#525B6B] mt-0.5">
+          Hitung estimasi gorden &amp; blinds dengan cepat.
+        </p>
       </div>
 
-      {/* Full-width Live Product Simulation */}
+      {/* 2. Mode Harga Modal (hijau muda) - Reset */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setShowCostMargin((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            showCostMargin
+              ? 'bg-[#D7F0E3] hover:bg-[#C6E8D6] text-[#11423A] border-[#88CAA8]'
+              : 'bg-[#E9F7EF] hover:bg-[#D7F0E3] text-[#1E5C53] border-[#B7DFC9]'
+          }`}
+        >
+          {showCostMargin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          {showCostMargin ? 'Sembunyikan Modal' : 'Mode Harga Modal'}
+        </button>
+        <button
+          type="button"
+          onClick={onResetDraft}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#525B6B] bg-white border border-[#E2E5EC] rounded-lg hover:text-[#141921] hover:border-[#CBD2DC] transition-colors whitespace-nowrap shrink-0"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset
+        </button>
+      </div>
+
+      {/* 3. Simpan ke Proyek Klien */}
+      <section className="bg-white border border-[#E2E5EC] rounded-lg p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <label
+            htmlFor="active-project-select"
+            className="text-sm font-semibold text-[#141921]"
+          >
+            Simpan ke Proyek Klien
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowQuickCreate((v) => !v)}
+            className="text-xs font-medium text-[#1E5C53] hover:underline whitespace-nowrap"
+          >
+            {showQuickCreate ? 'Batal' : '+ Klien Baru'}
+          </button>
+        </div>
+
+        {showQuickCreate ? (
+          <form onSubmit={handleQuickProjectSubmit} className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                required
+                placeholder="Nama klien (misal: Ibu Rina)"
+                value={newClientName}
+                onChange={(e) => setNewClientName(e.target.value)}
+                className="w-full px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+              />
+              <input
+                type="tel"
+                placeholder="No. WhatsApp (08...)"
+                value={newClientPhone}
+                onChange={(e) => setNewClientPhone(e.target.value)}
+                className="w-full px-3 py-2.5 text-sm font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Alamat singkat lokasi survei"
+                value={newClientAddress}
+                onChange={(e) => setNewClientAddress(e.target.value)}
+                className="flex-1 px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2.5 text-xs font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg whitespace-nowrap shrink-0"
+              >
+                Buat
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <select
+              id="active-project-select"
+              value={activeProject?.id || ''}
+              onChange={(e) => onSelectActiveProject(e.target.value)}
+              className="flex-1 px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+            >
+              {projects.length === 0 ? (
+                <option value="">Belum ada proyek (otomatis dibuat)</option>
+              ) : (
+                projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.clientName} · {p.code} ({p.windows.length} jendela)
+                  </option>
+                ))
+              )}
+            </select>
+            {activeProject && (
+              <button
+                type="button"
+                onClick={() => onOpenProject(activeProject.id)}
+                className="px-3.5 py-2.5 text-xs font-medium text-[#141921] bg-[#EEF0F4] hover:bg-[#E3E6EC] rounded-lg whitespace-nowrap shrink-0 transition-colors"
+              >
+                Lihat Penawaran ({activeProject.windows.length})
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 4. Simulasi Visual */}
       <div className="w-full">
         <WindowVisualizer
           widthCm={draft.widthCm}
@@ -2137,161 +2598,220 @@ export function CalculatorView({
         />
       </div>
 
-      {/* Main 2-column workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Measurement & specification form */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Active Project Selector */}
-          <section className="bg-white border border-[#E2E5EC] rounded-lg p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <label
-                htmlFor="active-project-select"
-                className="text-sm font-semibold text-[#141921]"
-              >
-                Simpan ke Proyek Klien
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowQuickCreate((v) => !v)}
-                className="text-xs font-medium text-[#1E5C53] hover:underline whitespace-nowrap"
-              >
-                {showQuickCreate ? 'Batal' : '+ Klien Baru'}
-              </button>
-            </div>
+      {/* 5. Detail Unit */}
+      <section
+        id="detail-unit-section"
+        className="bg-white border border-[#E2E5EC] rounded-lg p-4 sm:p-5 space-y-5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-[#141921]">
+            Detail Unit
+          </h2>
+          {isMultiUnit && (
+            <span className="text-xs font-medium text-[#1E5C53]">
+              Unit aktif: {draft.unitLabel.trim() || `Unit ${liveRoomEntries.findIndex((e) => e.id === activeUnitId) + 1}`}
+            </span>
+          )}
+        </div>
 
-            {showQuickCreate ? (
-              <form onSubmit={handleQuickProjectSubmit} className="space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nama klien (misal: Ibu Rina)"
-                    value={newClientName}
-                    onChange={(e) => setNewClientName(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                  />
-                  <input
-                    type="tel"
-                    placeholder="No. WhatsApp (08...)"
-                    value={newClientPhone}
-                    onChange={(e) => setNewClientPhone(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Alamat singkat lokasi survei"
-                    value={newClientAddress}
-                    onChange={(e) => setNewClientAddress(e.target.value)}
-                    className="flex-1 px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2.5 text-xs font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg whitespace-nowrap shrink-0"
-                  >
-                    Buat
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <select
-                  id="active-project-select"
-                  value={activeProject?.id || ''}
-                  onChange={(e) => onSelectActiveProject(e.target.value)}
-                  className="flex-1 px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                >
-                  {projects.length === 0 ? (
-                    <option value="">Belum ada proyek (otomatis dibuat)</option>
-                  ) : (
-                    projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.clientName} · {p.code} ({p.windows.length} jendela)
-                      </option>
-                    ))
-                  )}
-                </select>
-                {activeProject && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="room-name" className="block text-xs font-medium text-[#525B6B]">
+                  Nama Ruangan
+                </label>
+                {existingInCurrentRoom > 0 && activeProject && (
                   <button
                     type="button"
                     onClick={() => onOpenProject(activeProject.id)}
-                    className="px-3.5 py-2.5 text-xs font-medium text-[#141921] bg-[#EEF0F4] hover:bg-[#E3E6EC] rounded-lg whitespace-nowrap shrink-0 transition-colors"
+                    className="text-[11px] font-medium text-[#1E5C53] hover:underline"
                   >
-                    Lihat Penawaran ({activeProject.windows.length})
+                    Sudah ada {existingInCurrentRoom} item di ruangan ini
                   </button>
                 )}
               </div>
-            )}
-          </section>
-
-          {/* 01. Dimensi & Lokasi Ruangan */}
-          <section className="bg-white border border-[#E2E5EC] rounded-lg p-4 sm:p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-[#141921]">
-              01. Ukuran & Posisi Jendela
-            </h2>
-
-            <div>
-              <label htmlFor="room-name" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                Nama Ruangan
-              </label>
               <input
                 id="room-name"
                 type="text"
+                list="existing-room-names"
                 value={draft.roomName}
                 onChange={(e) => onChangeDraft({ roomName: e.target.value })}
                 placeholder="Misal: Ruang Tamu Utama"
                 className="w-full px-3 py-2.5 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
               />
+              {existingRoomNames.length > 0 && (
+                <datalist id="existing-room-names">
+                  {existingRoomNames.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            {isMultiUnit && (
+              <div className="space-y-2 pb-2 border-b border-[#E2E5EC]">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#141921]">
+                    Unit di {draft.roomName.trim() || 'Ruangan Ini'} ({liveRoomEntries.length} unit · {totalRoomUnitsCount} set)
+                  </span>
+                  <span className="text-[11px] text-[#525B6B]">
+                    Klik unit untuk ubah kain &amp; aksesoris
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {liveRoomEntries.map((entry, idx) => {
+                    const isActive = entry.id === activeUnitId;
+                    const displayLabel = entry.item.unitLabel?.trim() || `Unit ${idx + 1}`;
+                    return (
+                      <div
+                        key={entry.id}
+                        onClick={() => onSwitchRoomUnit(entry.id, currentWindowItem)}
+                        className={`p-2.5 rounded-lg border transition-colors cursor-pointer flex items-center gap-2.5 ${
+                          isActive
+                            ? 'bg-[#F2F7F6] border-[#1E5C53] shadow-2xs'
+                            : 'bg-[#FAFBFC] border-[#E2E5EC] hover:border-[#CBD2DC]'
+                        }`}
+                      >
+                        <div
+                          className="w-6 h-6 rounded border border-black/15 shrink-0 fabric-weave"
+                          style={{ backgroundColor: entry.item.colorHexSnapshot }}
+                          aria-hidden="true"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span
+                              className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                                isActive
+                                  ? 'bg-[#1E5C53] text-white'
+                                  : 'bg-[#EEF0F4] text-[#525B6B]'
+                              }`}
+                            >
+                              #{idx + 1}
+                            </span>
+                            <span className="font-semibold text-[#141921] truncate">
+                              {displayLabel}
+                            </span>
+                            <span className="font-mono text-[11px] text-[#525B6B] tabular-nums whitespace-nowrap shrink-0">
+                              {entry.item.widthCm > 0 && (entry.draft.useRailMatrix || entry.item.heightCm > 0)
+                                ? `${entry.item.widthCm}×${entry.item.heightCm} cm`
+                                : 'Belum diisi'}
+                              {entry.item.qty > 1 ? ` ×${entry.item.qty}` : ''}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#525B6B] truncate mt-0.5">
+                            {entry.item.productNameSnapshot}
+                            {entry.item.includeSheer && entry.item.sheerProductNameSnapshot
+                              ? ` + ${entry.item.sheerProductNameSnapshot}`
+                              : ''}
+                          </div>
+                        </div>
+                        <div className="font-mono text-xs font-semibold text-[#141921] tabular-nums whitespace-nowrap shrink-0">
+                          {formatRupiah(entry.item.calc.totalSell)}
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDuplicateRoomUnit(entry.id, currentWindowItem);
+                            }}
+                            className="p-1 text-[#525B6B] hover:text-[#141921] hover:bg-white rounded transition-colors"
+                            title="Duplikat unit"
+                            aria-label="Duplikat unit"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveRoomUnit(entry.id, currentWindowItem);
+                            }}
+                            className="p-1 text-[#525B6B] hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                            title="Hapus unit ini"
+                            aria-label="Hapus unit ini"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {isMultiUnit && (
+                <div className="text-[11px] font-semibold text-[#1E5C53]">
+                  Sedang mengedit:{' '}
+                  {draft.unitLabel.trim() ||
+                    `Unit ${liveRoomEntries.findIndex((e) => e.id === activeUnitId) + 1}`}{' '}
+                  — perubahan ukuran, kain &amp; aksesoris hanya berlaku untuk unit ini.
+                </div>
+              )}
               <div>
-                <label htmlFor="width-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                  Lebar (cm)
+                <label htmlFor="unit-label" className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                  Label Unit / Posisi <span className="text-[#8B93A1] font-normal">(opsional)</span>
                 </label>
                 <input
-                  id="width-cm"
-                  type="number"
-                  inputMode="decimal"
-                  min={10}
-                  max={1500}
-                  value={draft.widthCm || ''}
-                  onChange={(e) => onChangeDraft({ widthCm: Number(e.target.value) })}
-                  className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                  id="unit-label"
+                  type="text"
+                  value={draft.unitLabel}
+                  onChange={(e) => onChangeDraft({ unitLabel: e.target.value })}
+                  placeholder="Misal: Jendela Kiri, Pintu Balkon, Jendela Samping"
+                  className="w-full px-3 py-2 text-sm bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                 />
               </div>
-              <div>
-                <label htmlFor="height-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                  {isSkylightMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat')
-                    ? 'Panjang / Kedepan (cm)'
-                    : 'Tinggi (cm)'}
-                </label>
-                <input
-                  id="height-cm"
-                  type="number"
-                  inputMode="decimal"
-                  min={10}
-                  max={isSkylightMode ? 1500 : 800}
-                  value={draft.heightCm || ''}
-                  onChange={(e) => onChangeDraft({ heightCm: Number(e.target.value) })}
-                  className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="qty-unit" className="block text-xs font-medium text-[#525B6B] mb-1.5">
-                  Jumlah (unit)
-                </label>
-                <input
-                  id="qty-unit"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={100}
-                  value={draft.qty || ''}
-                  onChange={(e) => onChangeDraft({ qty: Math.max(1, Number(e.target.value)) })}
-                  className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
-                />
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="width-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    Lebar (cm)
+                  </label>
+                  <input
+                    id="width-cm"
+                    type="number"
+                    inputMode="decimal"
+                    min={10}
+                    max={1500}
+                    value={draft.widthCm || ''}
+                    placeholder="0"
+                    onChange={(e) => onChangeDraft({ widthCm: Number(e.target.value) })}
+                    className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="height-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    {isSkylightMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat')
+                      ? 'Panjang / Kedepan (cm)'
+                      : 'Tinggi (cm)'}
+                  </label>
+                  <input
+                    id="height-cm"
+                    type="number"
+                    inputMode="decimal"
+                    min={10}
+                    max={isSkylightMode ? 1500 : 800}
+                    value={draft.heightCm || ''}
+                    placeholder="0"
+                    onChange={(e) => onChangeDraft({ heightCm: Number(e.target.value) })}
+                    className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="qty-unit" className="block text-xs font-medium text-[#525B6B] mb-1.5">
+                    Jumlah (unit)
+                  </label>
+                  <input
+                    id="qty-unit"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={100}
+                    value={draft.qty || ''}
+                    onChange={(e) => onChangeDraft({ qty: Math.max(1, Number(e.target.value)) })}
+                    className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
@@ -2324,14 +2844,13 @@ export function CalculatorView({
                 </button>
               </div>
             </div>
-          </section>
 
-          {/* 02. Pilihan Produk & Spesifikasi */}
-          <section className="bg-white border border-[#E2E5EC] rounded-lg p-4 sm:p-5 space-y-4">
+          {/* Pilihan Kain / Jenis Blinds (inside Detail Unit) */}
+          <div className="pt-5 border-t border-[#E2E5EC] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <h2 className="text-sm font-semibold text-[#141921]">
-                02. Pilih Kain / Jenis Blinds
-              </h2>
+              <h3 className="text-sm font-semibold text-[#141921]">
+                Pilihan Kain / Jenis Blinds
+              </h3>
 
               <div className="flex items-center gap-1 p-0.5 bg-[#EEF0F4] rounded-lg w-fit overflow-x-auto max-w-full">
                 <button
@@ -2352,6 +2871,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2381,6 +2901,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2410,6 +2931,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       rollerRowId: isSergeFerrariRow(selectedRollerRow)
                         ? selectedRollerRow.id
                         : 'sp-uv-s86',
@@ -2458,6 +2980,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2487,6 +3010,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2516,6 +3040,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2545,6 +3070,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2574,6 +3100,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2603,6 +3130,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2632,6 +3160,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2661,6 +3190,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2690,6 +3220,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2719,6 +3250,7 @@ export function CalculatorView({
                       useAwningMatrix: true,
                       useKanopiMatrix: false,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2748,6 +3280,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: true,
                       useRomanMatrix: false,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2777,6 +3310,7 @@ export function CalculatorView({
                       useAwningMatrix: false,
                       useKanopiMatrix: false,
                       useRomanMatrix: true,
+                      useRailMatrix: false,
                       customFabricColor: null,
                     })
                   }
@@ -2787,6 +3321,36 @@ export function CalculatorView({
                   }`}
                 >
                   Roman
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDraft({
+                      useRollerMatrix: false,
+                      isRollerOutdoor: false,
+                      useVerticalMatrix: false,
+                      useVenetianMatrix: false,
+                      useWoodenMatrix: false,
+                      useZebraMatrix: false,
+                      useMonsoonMatrix: false,
+                      usePvcStripMatrix: false,
+                      useSkylightMatrix: false,
+                      useJipprollMatrix: false,
+                      useHnhMatrix: false,
+                      useAwningMatrix: false,
+                      useKanopiMatrix: false,
+                      useRomanMatrix: false,
+                      useRailMatrix: true,
+                      customFabricColor: null,
+                    })
+                  }
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isRailMode
+                      ? 'bg-white text-[#141921] shadow-xs'
+                      : 'text-[#525B6B] hover:text-[#141921]'
+                  }`}
+                >
+                  Rel / Rail
                 </button>
               </div>
             </div>
@@ -6428,6 +6992,46 @@ export function CalculatorView({
                   </div>
                 )}
               </div>
+            ) : isRailMode ? (
+              <div className="space-y-4">
+                <RailCalculatorPanel
+                  settings={settings}
+                  values={{
+                    railMode: draft.railMode,
+                    railManualId: draft.railManualId,
+                    railManualVariantId: draft.railManualVariantId,
+                    railPurchaseUnit: draft.railPurchaseUnit,
+                    railManualUnitQty: draft.railManualUnitQty,
+                    railCurved: draft.railCurved,
+                    railBendingToolId: draft.railBendingToolId,
+                    railMotorBrand: draft.railMotorBrand,
+                    railMotorTrackId: draft.railMotorTrackId,
+                    railMotorId: draft.railMotorId,
+                    railControllerId: draft.railControllerId,
+                    railSnakeFold: draft.railSnakeFold,
+                    railMotorInstallArea: draft.railMotorInstallArea,
+                    railDecoBrand: draft.railDecoBrand,
+                    railDecoFinish: draft.railDecoFinish,
+                    railDecoStyle: draft.railDecoStyle,
+                    railDecoRodQty: draft.railDecoRodQty,
+                    railDecoEndCapType: draft.railDecoEndCapType,
+                    railDecoEndCapQty: draft.railDecoEndCapQty,
+                    railDecoBracketQty: draft.railDecoBracketQty,
+                    railDecoRingQty: draft.railDecoRingQty,
+                  }}
+                  onPatch={(patch) => onChangeDraft(patch)}
+                />
+                {calc.warnings && calc.warnings.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      {calc.warnings.map((msg, i) => (
+                        <div key={i}>{msg}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <UmumGordenPanel
                 sheerProducts={sheerProducts}
@@ -6480,7 +7084,7 @@ export function CalculatorView({
 
             {/* Install toggle + field note */}
             <div className="pt-3 border-t border-[#E2E5EC] space-y-3">
-              {!isSkylightMode && (
+              {!isSkylightMode && !(isRailMode && draft.railMode === 'motorized') && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -6506,6 +7110,8 @@ export function CalculatorView({
                         ? `${formatRupiah(KANOPI_COMMON.installRatePerM2Netto)}/m² (min. ${KANOPI_COMMON.installMinM2} m² netto)`
                         : isRomanMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(ROMAN_ADDONS.installRatePerM2Netto)}/m² (min. ${ROMAN_ADDONS.installMinM2} m² netto)`
+                        : isRailMode && draft.rollerInstallMode === 'per_m2'
+                        ? `${formatRupiah(RAIL_COMMON.installManualPerMeterNetto)}/m¹ (min. ${RAIL_COMMON.installManualMinM} m¹ netto)`
                         : isAnyMatrixMode && draft.rollerInstallMode === 'per_m2'
                         ? `${formatRupiah(settings.rollerInstallRatePerM2)}/m²`
                         : `${formatRupiah(settings.installFeePerUnit)}/unit`})
@@ -6524,7 +7130,7 @@ export function CalculatorView({
                           : 'text-[#525B6B]'
                       }`}
                     >
-                      {isMonsoonMode ? 'Per set' : 'Per m²'}
+                      {isMonsoonMode ? 'Per set' : isRailMode || isHnhMode ? 'Per m¹' : 'Per m²'}
                     </button>
                     <button
                       type="button"
@@ -6556,27 +7162,105 @@ export function CalculatorView({
                 />
               </div>
             </div>
-          </section>
-        </div>
+          </div>
+      </section>
 
-        {/* Right: Sticky Calculation Summary */}
-        <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
-          {/* Summary Card */}
-          <section className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden">
-            <div className="p-4 sm:p-5 bg-[#141921] text-white">
-              <div className="flex items-center justify-between text-xs text-slate-300">
-                <span>Estimasi Harga Jendela</span>
-                <span className="font-mono tabular-nums">
-                  {draft.widthCm} × {draft.heightCm} cm · {draft.qty} unit
+      {/* 6. Tombol Tambah Unit untuk Ruangan yang Sama */}
+      {!draft.editingWindowId && (
+        <button
+          type="button"
+          onClick={() => {
+            onAddRoomUnit(currentWindowItem);
+            const el = document.getElementById('detail-unit-section');
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }}
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-4 text-sm font-semibold text-[#1E5C53] bg-[#F2F7F6] hover:bg-[#E4EFEA] border-2 border-dashed border-[#1E5C53]/45 rounded-lg transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Tambah Unit untuk Ruangan yang Sama
+        </button>
+      )}
+
+      {/* 7. Total */}
+      <section className="bg-white border border-[#E2E5EC] rounded-lg overflow-hidden">
+        <div className="p-4 sm:p-5 bg-[#141921] text-white">
+          <div className="flex items-center justify-between text-xs text-slate-300 gap-2">
+            <span className="font-semibold uppercase tracking-wide">
+              {isMultiUnit
+                ? `Total · ${draft.roomName.trim() || 'Ruangan'}`
+                : 'Total'}
+            </span>
+            <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                  {isMultiUnit
+                    ? `${liveRoomEntries.length} unit · ${totalRoomUnitsCount} set`
+                    : draft.widthCm > 0 && (isRailMode || draft.heightCm > 0)
+                    ? `${draft.widthCm} × ${draft.heightCm} cm · ${draft.qty} unit`
+                    : 'Ukuran belum diisi'}
                 </span>
               </div>
               <div className="font-mono text-2xl sm:text-3xl font-semibold tabular-nums mt-1 tracking-tight">
-                {formatRupiah(calc.totalSell)}
+                {formatRupiah(isMultiUnit ? multiCalcSummary.totalSell : calc.totalSell)}
               </div>
-              <p className="text-xs text-slate-300 mt-1.5">{calc.breakdownText}</p>
+              <p className="text-xs text-slate-300 mt-1.5">
+                {isMultiUnit
+                  ? `Gabungan ${liveRoomEntries.length} unit dengan kain, varian & aksesoris masing-masing.`
+                  : calc.breakdownText}
+              </p>
             </div>
 
             <div className="p-4 sm:p-5 space-y-2.5 text-xs">
+              {isMultiUnit && (
+                <div className="pb-2.5 mb-2 border-b border-[#E2E5EC] space-y-1.5">
+                  <div className="text-[11px] font-semibold text-[#525B6B]">
+                    Ringkasan Unit di Ruangan Ini
+                  </div>
+                  {liveRoomEntries.map((entry, idx) => {
+                    const isActive = entry.id === activeUnitId;
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => onSwitchRoomUnit(entry.id, currentWindowItem)}
+                        className={`w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border transition-colors ${
+                          isActive
+                            ? 'bg-[#F2F7F6] border-[#1E5C53]'
+                            : 'bg-[#F7F8FA] border-[#EEF0F4] hover:border-[#CBD2DC]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-3 h-3 rounded-sm border border-black/15 shrink-0"
+                            style={{ backgroundColor: entry.item.colorHexSnapshot }}
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-[#141921] truncate">
+                              {entry.item.unitLabel?.trim() || `Unit ${idx + 1}`}{' '}
+                              <span className="font-mono font-normal text-[#525B6B]">
+                                {entry.item.widthCm > 0 && (entry.draft.useRailMatrix || entry.item.heightCm > 0)
+                                  ? `${entry.item.widthCm}×${entry.item.heightCm} cm`
+                                  : 'Belum diisi'}
+                                {entry.item.qty > 1 ? ` ×${entry.item.qty}` : ''}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-[#525B6B] truncate">
+                              {entry.item.productNameSnapshot}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[11px] font-semibold text-[#141921] tabular-nums shrink-0">
+                          {formatRupiah(entry.item.calc.totalSell)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  <div className="text-[10px] font-medium text-[#525B6B] pt-1">
+                    Rincian biaya unit aktif ({draft.unitLabel.trim() || `Unit ${liveRoomEntries.findIndex((e) => e.id === activeUnitId) + 1}`}):
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-between">
                 <span className="text-[#525B6B]">
                   {isCurtain
@@ -6619,12 +7303,22 @@ export function CalculatorView({
                       : draft.romanMode === 'shade'
                       ? 'Roman Shade'
                       : 'Roman Track'
+                    : isRailMode
+                    ? draft.railMode === 'manual'
+                      ? 'Rel Manual'
+                      : draft.railMode === 'motorized'
+                      ? 'Rel Motorized'
+                      : 'Rel Dekoratif'
                     : 'Material Blinds'}{' '}
-                  ({formatNumber(calc.billingQty, isCurtain ? 2 : isHnhMode ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat') || (isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'paket_10') ? 0 : 2)}{' '}
+                  ({formatNumber(calc.billingQty, isCurtain ? 2 : isHnhMode ? 1 : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat') || (isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'paket_10') || (isRailMode && draft.railMode === 'manual' && draft.railPurchaseUnit !== 'per_meter') || (isRailMode && draft.railMode === 'dekoratif') ? 0 : 2)}{' '}
                   {isCurtain
                     ? 'm'
-                    : isPvcStripMode || isHnhMode || (isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'per_meter')
+                    : isPvcStripMode || isHnhMode || (isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'per_meter') || (isRailMode && (draft.railMode === 'motorized' || (draft.railMode === 'manual' && draft.railPurchaseUnit === 'per_meter')))
                     ? 'm¹'
+                    : isRailMode && draft.railMode === 'manual' && draft.railPurchaseUnit === 'paket_20'
+                    ? 'paket'
+                    : isRailMode && ((draft.railMode === 'manual' && (draft.railPurchaseUnit === 'per_batang' || draft.railPurchaseUnit === 'batang_kosong')) || draft.railMode === 'dekoratif')
+                    ? 'btg'
                     : isRomanMode && draft.romanMode === 'tracks' && draft.romanTrackPurchaseMode === 'paket_10'
                     ? 'paket'
                     : (isMonsoonMode && draft.monsoonMode === 'grid') || isSkylightMode || isJipprollMode || isAwningMode || (isKanopiMode && draft.kanopiKind === 'lipat')
@@ -6703,23 +7397,29 @@ export function CalculatorView({
               {/* Material quick facts */}
               <div className="pt-2.5 mt-2.5 border-t border-[#E2E5EC] grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <div className="text-[11px] text-[#525B6B]">Luas Asli</div>
+                  <div className="text-[11px] text-[#525B6B]">
+                    {isMultiUnit ? 'Total Luas' : 'Luas Asli'}
+                  </div>
                   <div className="font-mono text-xs font-semibold text-[#141921] tabular-nums mt-0.5">
-                    {formatNumber(calc.actualAreaM2, 2)} m²
+                    {formatNumber(isMultiUnit ? multiCalcSummary.actualAreaM2 : calc.actualAreaM2, 2)} m²
                   </div>
                 </div>
                 <div>
                   <div className="text-[11px] text-[#525B6B]">
-                    {isCurtain ? 'Ring / Hook' : 'Unit / Set'}
+                    {isMultiUnit ? 'Total Set' : isCurtain ? 'Ring / Hook' : 'Unit / Set'}
                   </div>
                   <div className="font-mono text-xs font-semibold text-[#141921] tabular-nums mt-0.5">
-                    {isCurtain ? `${calc.ringsOrHooks} pcs` : `${draft.qty} set`}
+                    {isMultiUnit
+                      ? `${totalRoomUnitsCount} set`
+                      : isCurtain
+                      ? `${calc.ringsOrHooks} pcs`
+                      : `${totalRoomUnitsCount} set`}
                   </div>
                 </div>
                 <div>
                   <div className="text-[11px] text-[#525B6B]">Bracket</div>
                   <div className="font-mono text-xs font-semibold text-[#141921] tabular-nums mt-0.5">
-                    {calc.bracketsCount} pcs
+                    {isMultiUnit ? multiCalcSummary.bracketsCount : calc.bracketsCount} pcs
                   </div>
                 </div>
               </div>
@@ -6730,28 +7430,44 @@ export function CalculatorView({
                   <div>
                     <span className="text-[#525B6B]">Modal: </span>
                     <span className="font-mono font-medium text-[#141921] tabular-nums">
-                      {formatRupiah(calc.totalCost)}
+                      {formatRupiah(isMultiUnit ? multiCalcSummary.totalCost : calc.totalCost)}
                     </span>
                   </div>
                   <div>
                     <span className="text-[#525B6B]">Est. Laba: </span>
                     <span className="font-mono font-semibold text-[#1E5C53] tabular-nums">
-                      {formatRupiah(calc.estimatedProfit)} ({calc.marginPercent}%)
+                      {formatRupiah(isMultiUnit ? multiCalcSummary.estimatedProfit : calc.estimatedProfit)} (
+                      {isMultiUnit ? multiCalcSummary.marginPercent : calc.marginPercent}%)
                     </span>
                   </div>
                 </div>
               )}
 
-              <div className="pt-3">
+              <div className="pt-3 space-y-2">
+                {hasIncompleteUnit && (
+                  <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    Lengkapi ukuran lebar &amp; tinggi pada semua unit sebelum menyimpan.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={handleSaveToProject}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold text-white bg-[#1E5C53] hover:bg-[#174942] rounded-lg transition-colors"
+                  disabled={hasIncompleteUnit}
+                  className={`w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold text-white rounded-lg transition-colors ${
+                    hasIncompleteUnit
+                      ? 'bg-[#94A0AD] cursor-not-allowed'
+                      : 'bg-[#1E5C53] hover:bg-[#174942]'
+                  }`}
                 >
                   {draft.editingWindowId ? (
                     <>
                       <Save className="w-4 h-4" />
                       Perbarui Item Jendela
+                    </>
+                  ) : isMultiUnit ? (
+                    <>
+                      <Plus className="w-4 h-4" />
+                      Simpan Semua ({liveRoomEntries.length} Unit) ke Proyek {activeProject ? `(${activeProject.clientName})` : ''}
                     </>
                   ) : (
                     <>
@@ -6763,8 +7479,6 @@ export function CalculatorView({
               </div>
             </div>
           </section>
-        </div>
-      </div>
     </div>
   );
 }

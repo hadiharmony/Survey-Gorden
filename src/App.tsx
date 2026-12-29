@@ -30,6 +30,9 @@ import {
   KanopiPermanenModel,
   RomanShadeSystemId,
   RomanValanceStyle,
+  RailDecorativeBrand,
+  RailDecorativeFinish,
+  RailMotorBrand,
   VenetianColorCombo,
   VerticalSlatSize,
   VerticalSystemId,
@@ -40,7 +43,7 @@ import {
 import { createSeedState } from './data/seedData';
 import { generateProjectCode } from './utils/calculator';
 import { loadAppData, saveAppData } from './utils/storage';
-import { CalculatorDraft, CalculatorView } from './components/CalculatorView';
+import { CalculatorDraft, CalculatorView, RoomQueueEntry } from './components/CalculatorView';
 import { ProjectsView } from './components/ProjectsView';
 import { CatalogView } from './components/CatalogView';
 import { SettingsView } from './components/SettingsView';
@@ -54,6 +57,7 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
   return {
     editingWindowId: null,
     roomName: 'Ruang Tamu',
+    unitLabel: '',
     widthCm: 220,
     heightCm: 260,
     qty: 1,
@@ -207,6 +211,28 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     romanTrackId: 'rtrk-chain-deluxe',
     romanTrackPurchaseMode: 'per_meter',
     romanTrackPaketQty: 1,
+    useRailMatrix: false,
+    railMode: 'manual',
+    railManualId: 'flexi-ct',
+    railManualVariantId: 'silver',
+    railPurchaseUnit: 'per_meter',
+    railManualUnitQty: 1,
+    railCurved: false,
+    railBendingToolId: 'none',
+    railMotorBrand: 'somfy',
+    railMotorTrackId: 'smf-glydea-silent',
+    railMotorId: 'smf-movelite-wt',
+    railControllerId: 'smf-situo-1',
+    railSnakeFold: false,
+    railMotorInstallArea: 'surabaya',
+    railDecoBrand: 'forta',
+    railDecoFinish: 'standard',
+    railDecoStyle: 'polos',
+    railDecoRodQty: 1,
+    railDecoEndCapType: 'polos',
+    railDecoEndCapQty: 2,
+    railDecoBracketQty: 3,
+    railDecoRingQty: 20,
     curtainFabricWidthOption: 280,
     curtainCustomFabricWidthCm: undefined,
     curtainFullnessOption: 2.5,
@@ -235,6 +261,37 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
   };
 }
 
+function createBlankUnitDraft(
+  catalog: CatalogItem[],
+  defaultPleat: number,
+  roomName: string
+): CalculatorDraft {
+  return {
+    ...createInitialDraft(catalog, defaultPleat),
+    editingWindowId: null,
+    roomName,
+    unitLabel: '',
+    widthCm: 0,
+    heightCm: 0,
+    qty: 1,
+    mountType: 'outside',
+    includeRail: false,
+    includeSheer: false,
+    includeBoxCover: false,
+    includeInstall: true,
+    curtainIncludeTassel: false,
+    curtainFabricCode: '',
+    curtainPriceOverridePerMeter: undefined,
+    curtainVitraseCode: '',
+    curtainVitrasePriceOverridePerMeter: undefined,
+    curtainRailPriceOverridePerMeter: undefined,
+    curtainTasselPricePerPasang: undefined,
+    curtainInstallFeeOverridePerUnit: undefined,
+    customFabricColor: null,
+    notes: '',
+  };
+}
+
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof Calculator }[] = [
   { id: 'kalkulator', label: 'Kalkulator', icon: Calculator },
   { id: 'proyek', label: 'Proyek', icon: FolderKanban },
@@ -253,6 +310,8 @@ export default function App() {
     const initial = loadAppData();
     return createInitialDraft(initial.catalog, initial.settings.defaultPleatRatio);
   });
+  const [roomQueue, setRoomQueue] = useState<RoomQueueEntry[]>([]);
+  const [activeUnitId, setActiveUnitId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [newProjectModal, setNewProjectModal] = useState(false);
   const [npName, setNpName] = useState('');
@@ -308,27 +367,195 @@ export default function App() {
     return id;
   };
 
-  const handleSaveWindow = (projectId: string, item: WindowItem, isEdit: boolean) => {
+  const makeUnitQueueId = () => `rq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const flushActiveIntoQueue = (
+    currentQueue: RoomQueueEntry[],
+    currentActiveId: string | null,
+    currentDraft: CalculatorDraft,
+    currentItem: WindowItem
+  ): RoomQueueEntry[] => {
+    const sharedRoom = currentDraft.roomName.trim() || 'Jendela Baru';
+    if (currentQueue.length === 0 || !currentActiveId) {
+      const id = currentActiveId || makeUnitQueueId();
+      const label = currentDraft.unitLabel.trim() || 'Unit 1';
+      return [
+        {
+          id,
+          draft: { ...currentDraft, roomName: sharedRoom, unitLabel: label },
+          item: { ...currentItem, roomName: sharedRoom, unitLabel: label },
+        },
+      ];
+    }
+    return currentQueue.map((entry) => {
+      if (entry.id === currentActiveId) {
+        return {
+          id: entry.id,
+          draft: { ...currentDraft, roomName: sharedRoom },
+          item: { ...currentItem, roomName: sharedRoom },
+        };
+      }
+      return {
+        ...entry,
+        draft: { ...entry.draft, roomName: sharedRoom },
+        item: { ...entry.item, roomName: sharedRoom },
+      };
+    });
+  };
+
+  const handleAddRoomUnit = (currentItem: WindowItem) => {
+    const sharedRoom = draft.roomName.trim() || 'Jendela Baru';
+    const flushed = flushActiveIntoQueue(roomQueue, activeUnitId, draft, currentItem);
+    const nextNum = flushed.length + 1;
+    const newId = makeUnitQueueId();
+    const newDraft = createBlankUnitDraft(
+      data.catalog,
+      data.settings.defaultPleatRatio,
+      sharedRoom
+    );
+    const blankItem: WindowItem = {
+      ...currentItem,
+      id: `win-${Date.now()}-${nextNum}`,
+      roomName: sharedRoom,
+      unitLabel: '',
+      widthCm: 0,
+      heightCm: 0,
+      qty: 1,
+      mountType: 'outside',
+      includeRail: false,
+      includeSheer: false,
+      sheerProductId: undefined,
+      sheerProductNameSnapshot: undefined,
+      includeBoxCover: false,
+      notes: '',
+      calc: {
+        actualAreaM2: 0,
+        billingQty: 0,
+        fabricMetersMain: 0,
+        fabricMetersSheer: 0,
+        railMetersMain: 0,
+        railMetersSheer: 0,
+        ringsOrHooks: 0,
+        bracketsCount: 0,
+        materialSell: 0,
+        materialCost: 0,
+        sheerSell: 0,
+        sheerCost: 0,
+        railSell: 0,
+        railCost: 0,
+        sewingSell: 0,
+        sewingCost: 0,
+        addonsSell: 0,
+        addonsCost: 0,
+        installSell: 0,
+        installCost: 0,
+        totalSell: 0,
+        totalCost: 0,
+        estimatedProfit: 0,
+        marginPercent: 0,
+        breakdownText: 'Isi lebar & tinggi unit terlebih dahulu.',
+      },
+    };
+    setRoomQueue([...flushed, { id: newId, draft: newDraft, item: blankItem }]);
+    setActiveUnitId(newId);
+    setDraft(newDraft);
+    notify(`Formulir kosong Unit ${nextNum} siap diisi.`);
+  };
+
+  const handleSwitchRoomUnit = (targetId: string, currentItem: WindowItem) => {
+    if (targetId === activeUnitId) return;
+    const flushed = flushActiveIntoQueue(roomQueue, activeUnitId, draft, currentItem);
+    const target = flushed.find((e) => e.id === targetId);
+    if (!target) return;
+    setRoomQueue(flushed);
+    setActiveUnitId(targetId);
+    setDraft(target.draft);
+  };
+
+  const handleDuplicateRoomUnit = (targetId: string, currentItem: WindowItem) => {
+    const sharedRoom = draft.roomName.trim() || 'Jendela Baru';
+    const flushed = flushActiveIntoQueue(roomQueue, activeUnitId, draft, currentItem);
+    const idx = flushed.findIndex((e) => e.id === targetId);
+    if (idx === -1) return;
+    const source = flushed[idx];
+    const newId = makeUnitQueueId();
+    const baseLabel = source.draft.unitLabel.trim() || `Unit ${idx + 1}`;
+    const newLabel = `${baseLabel} (Salinan)`;
+    const dupEntry: RoomQueueEntry = {
+      id: newId,
+      draft: { ...source.draft, editingWindowId: null, roomName: sharedRoom, unitLabel: newLabel },
+      item: {
+        ...source.item,
+        id: `win-${Date.now()}-dup`,
+        roomName: sharedRoom,
+        unitLabel: newLabel,
+      },
+    };
+    const nextQueue = [...flushed.slice(0, idx + 1), dupEntry, ...flushed.slice(idx + 1)];
+    setRoomQueue(nextQueue);
+    setActiveUnitId(newId);
+    setDraft(dupEntry.draft);
+    notify(`Unit "${baseLabel}" diduplikat.`);
+  };
+
+  const handleRemoveRoomUnit = (targetId: string, currentItem: WindowItem) => {
+    const flushed = flushActiveIntoQueue(roomQueue, activeUnitId, draft, currentItem);
+    const remaining = flushed.filter((e) => e.id !== targetId);
+    if (remaining.length <= 1) {
+      const survivor = remaining[0];
+      if (survivor) {
+        setDraft(survivor.draft);
+      }
+      setRoomQueue([]);
+      setActiveUnitId(null);
+      notify('Kembali ke mode 1 unit.');
+      return;
+    }
+    setRoomQueue(remaining);
+    if (targetId === activeUnitId) {
+      setActiveUnitId(remaining[0].id);
+      setDraft(remaining[0].draft);
+    }
+  };
+
+  const handleSaveWindow = (projectId: string, items: WindowItem[], isEdit: boolean) => {
+    if (items.length === 0) return;
     const nowIso = new Date().toISOString();
     setData((prev) => ({
       ...prev,
       projects: prev.projects.map((p) => {
         if (p.id !== projectId) return p;
         const windows = isEdit
-          ? p.windows.map((w) => (w.id === item.id ? item : w))
-          : [...p.windows, item];
+          ? p.windows.map((w) => (w.id === items[0].id ? items[0] : w))
+          : [...p.windows, ...items];
         return { ...p, windows, updatedAt: nowIso };
       }),
     }));
 
     setActiveProjectId(projectId);
     if (isEdit) {
+      setRoomQueue([]);
+      setActiveUnitId(null);
       setDraft(createInitialDraft(data.catalog, data.settings.defaultPleatRatio));
       setSelectedProjectId(projectId);
       setActiveTab('proyek');
-      notify(`Ukuran "${item.roomName}" diperbarui.`);
+      notify(`Ukuran "${items[0].roomName}" diperbarui.`);
     } else {
-      notify(`"${item.roomName}" ditambahkan ke proyek.`);
+      const targetRoom = items[0].roomName;
+      setRoomQueue([]);
+      setActiveUnitId(null);
+      setDraft((prev) => ({
+        ...prev,
+        editingWindowId: null,
+        unitLabel: '',
+        notes: '',
+      }));
+      if (items.length > 1) {
+        notify(`${items.length} unit ditambahkan ke "${targetRoom}".`);
+      } else {
+        const suffix = items[0].unitLabel?.trim() ? ` (${items[0].unitLabel.trim()})` : '';
+        notify(`"${targetRoom}${suffix}" ditambahkan ke proyek.`);
+      }
     }
   };
 
@@ -368,10 +595,11 @@ export default function App() {
   };
 
   const handleDuplicateWindow = (projectId: string, windowItem: WindowItem) => {
+    const baseLabel = windowItem.unitLabel?.trim();
     const copy: WindowItem = {
       ...windowItem,
       id: `win-${Date.now()}`,
-      roomName: `${windowItem.roomName} (Salinan)`,
+      unitLabel: baseLabel ? `${baseLabel} (Salinan)` : 'Salinan',
     };
     const nowIso = new Date().toISOString();
     setData((prev) => ({
@@ -380,14 +608,17 @@ export default function App() {
         p.id === projectId ? { ...p, windows: [...p.windows, copy], updatedAt: nowIso } : p
       ),
     }));
-    notify('Item jendela diduplikat.');
+    notify(`Unit diduplikat di "${windowItem.roomName}".`);
   };
 
   const handleEditWindowInCalc = (projectId: string, w: WindowItem) => {
+    setRoomQueue([]);
+    setActiveUnitId(null);
     setActiveProjectId(projectId);
     setDraft({
       editingWindowId: w.id,
       roomName: w.roomName,
+      unitLabel: w.unitLabel || '',
       widthCm: w.widthCm,
       heightCm: w.heightCm,
       qty: w.qty,
@@ -544,6 +775,28 @@ export default function App() {
       romanTrackId: w.romanTrackId || 'rtrk-chain-deluxe',
       romanTrackPurchaseMode: w.romanTrackPurchaseMode || 'per_meter',
       romanTrackPaketQty: w.romanTrackPaketQty ?? 1,
+      useRailMatrix: Boolean(w.useRailMatrix),
+      railMode: w.railMode || 'manual',
+      railManualId: w.railManualId || 'flexi-ct',
+      railManualVariantId: w.railManualVariantId || 'silver',
+      railPurchaseUnit: w.railPurchaseUnit || 'per_meter',
+      railManualUnitQty: w.railManualUnitQty ?? 1,
+      railCurved: Boolean(w.railCurved),
+      railBendingToolId: w.railBendingToolId || 'none',
+      railMotorBrand: w.railMotorBrand || 'somfy',
+      railMotorTrackId: w.railMotorTrackId || 'smf-glydea-silent',
+      railMotorId: w.railMotorId || 'smf-movelite-wt',
+      railControllerId: w.railControllerId || 'smf-situo-1',
+      railSnakeFold: Boolean(w.railSnakeFold),
+      railMotorInstallArea: w.railMotorInstallArea || 'surabaya',
+      railDecoBrand: w.railDecoBrand || 'forta',
+      railDecoFinish: w.railDecoFinish || 'standard',
+      railDecoStyle: w.railDecoStyle || 'polos',
+      railDecoRodQty: w.railDecoRodQty ?? 1,
+      railDecoEndCapType: w.railDecoEndCapType || 'polos',
+      railDecoEndCapQty: w.railDecoEndCapQty ?? 2,
+      railDecoBracketQty: w.railDecoBracketQty ?? 3,
+      railDecoRingQty: w.railDecoRingQty ?? 20,
       curtainFabricWidthOption: w.curtainFabricWidthOption || 280,
       curtainCustomFabricWidthCm: w.curtainCustomFabricWidthCm,
       curtainFullnessOption: w.curtainFullnessOption || 2.5,
@@ -561,8 +814,15 @@ export default function App() {
       curtainVitraseWidthOption: w.curtainVitraseWidthOption || 280,
       curtainVitraseCustomWidthCm: w.curtainVitraseCustomWidthCm,
       curtainVitraseFullness: w.curtainVitraseFullness,
-      curtainVitraseCode: w.curtainVitraseCode || '',
-      curtainVitrasePriceOverridePerMeter: w.curtainVitrasePriceOverridePerMeter,
+      curtainVitraseCode:
+        w.curtainVitraseCode ||
+        (w.includeSheer && w.sheerProductNameSnapshot ? w.sheerProductNameSnapshot : ''),
+      curtainVitrasePriceOverridePerMeter:
+        w.curtainVitrasePriceOverridePerMeter !== undefined
+          ? w.curtainVitrasePriceOverridePerMeter
+          : w.includeSheer && w.sheerProductId
+          ? data.catalog.find((c) => c.id === w.sheerProductId)?.sellPrice
+          : undefined,
       curtainRailPriceOverridePerMeter: w.curtainRailPriceOverridePerMeter,
       curtainIncludeTassel: Boolean(w.curtainIncludeTassel),
       curtainTasselPricePerPasang: w.curtainTasselPricePerPasang,
@@ -614,12 +874,17 @@ export default function App() {
     e.preventDefault();
     if (!npName.trim()) return;
     const id = createProjectRecord(npName, npPhone, npAddress);
+    setActiveProjectId(id);
+    setSelectedProjectId(null);
+    setRoomQueue([]);
+    setActiveUnitId(null);
+    setDraft(createInitialDraft(data.catalog, data.settings.defaultPleatRatio));
     setNpName('');
     setNpPhone('');
     setNpAddress('');
     setNewProjectModal(false);
-    setSelectedProjectId(id);
-    setActiveTab('proyek');
+    setActiveTab('kalkulator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -689,10 +954,29 @@ export default function App() {
             onCreateQuickProject={createProjectRecord}
             settings={data.settings}
             draft={draft}
-            onChangeDraft={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-            onResetDraft={() =>
-              setDraft(createInitialDraft(data.catalog, data.settings.defaultPleatRatio))
-            }
+            onChangeDraft={(patch) => {
+              setDraft((prev) => ({ ...prev, ...patch }));
+              if (patch.roomName !== undefined && roomQueue.length > 0) {
+                setRoomQueue((prevQ) =>
+                  prevQ.map((e) => ({
+                    ...e,
+                    draft: { ...e.draft, roomName: patch.roomName! },
+                    item: { ...e.item, roomName: patch.roomName!.trim() || 'Jendela Baru' },
+                  }))
+                );
+              }
+            }}
+            onResetDraft={() => {
+              setRoomQueue([]);
+              setActiveUnitId(null);
+              setDraft(createInitialDraft(data.catalog, data.settings.defaultPleatRatio));
+            }}
+            roomQueue={roomQueue}
+            activeUnitId={activeUnitId}
+            onAddRoomUnit={handleAddRoomUnit}
+            onSwitchRoomUnit={handleSwitchRoomUnit}
+            onDuplicateRoomUnit={handleDuplicateRoomUnit}
+            onRemoveRoomUnit={handleRemoveRoomUnit}
             onSaveWindow={handleSaveWindow}
             onOpenProject={(pid) => {
               setSelectedProjectId(pid);
@@ -713,9 +997,23 @@ export default function App() {
             onDuplicateWindow={handleDuplicateWindow}
             onEditWindowInCalc={handleEditWindowInCalc}
             onAddWindowToProject={(pid) => {
+              setRoomQueue([]);
+              setActiveUnitId(null);
               setActiveProjectId(pid);
               setDraft(createInitialDraft(data.catalog, data.settings.defaultPleatRatio));
               setActiveTab('kalkulator');
+            }}
+            onAddWindowToRoom={(pid, roomName) => {
+              setRoomQueue([]);
+              setActiveUnitId(null);
+              setActiveProjectId(pid);
+              setDraft({
+                ...createInitialDraft(data.catalog, data.settings.defaultPleatRatio),
+                roomName,
+              });
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify(`Menambah unit baru ke "${roomName}".`);
             }}
             onOpenNewProjectModal={() => setNewProjectModal(true)}
             onPrintProject={handlePrintProject}
@@ -746,6 +1044,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 productId: itemId,
                 customFabricColor: null,
               }));
@@ -769,6 +1068,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: fabricCode || '',
@@ -795,6 +1095,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 rollerRowId: rowId,
                 rollerSystemId: systemId,
                 rollerFabricCode: 'Serge Ferrari',
@@ -833,6 +1134,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 verticalRowId: rowId,
                 verticalSystemId: systemId,
                 verticalSlatSize: slatSize,
@@ -860,6 +1162,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 venetianVariantId: variantId,
                 venetianColorCombo: colorCombo,
                 customFabricColor: null,
@@ -885,6 +1188,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 woodenVariantId: variantId,
                 woodenUpgradeBox35: false,
                 customFabricColor: null,
@@ -914,6 +1218,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 zebraFamily: family,
                 zebraRowId: rowId,
                 zebraSystemId: systemId,
@@ -944,6 +1249,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 monsoonMode: mode,
                 monsoonWireId: mode === 'grid' ? 'none' : 'ss_2.0',
                 monsoonAnchorId: mode === 'grid' ? 'none' : 'span_6',
@@ -977,6 +1283,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 pvcStripModel: model,
                 widthCm: sampleWidthCm ?? prev.widthCm,
                 heightCm: sampleHeightCm ?? prev.heightCm,
@@ -1007,6 +1314,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 skylightModel: model,
                 widthCm,
                 heightCm: lengthCm,
@@ -1039,6 +1347,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 jipprollModel: model,
                 widthCm: sampleWidthCm,
                 heightCm: sampleHeightCm,
@@ -1071,6 +1380,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 hnhProfileId: profileId,
                 hnhShape: shape,
                 widthCm: sampleWidthCm,
@@ -1100,6 +1410,7 @@ export default function App() {
                 useAwningMatrix: true,
                 useKanopiMatrix: false,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 widthCm: sampleWidthCm,
                 heightCm: projectionCm,
                 customFabricColor: null,
@@ -1129,6 +1440,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: true,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 kanopiKind: 'lipat',
                 kanopiLipatModel: model,
                 widthCm,
@@ -1161,6 +1473,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: true,
                 useRomanMatrix: false,
+                useRailMatrix: false,
                 kanopiKind: 'permanen',
                 kanopiPermanenModel: model,
                 kanopiFrameMaterial: frame,
@@ -1190,6 +1503,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: true,
+                useRailMatrix: false,
                 romanMode: 'bars',
                 romanBarsRowId: rowId,
                 romanValanceStyle: valance,
@@ -1216,6 +1530,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: true,
+                useRailMatrix: false,
                 romanMode: 'shade',
                 romanShadeRowId: rowId,
                 romanShadeSystemId: systemId,
@@ -1242,6 +1557,7 @@ export default function App() {
                 useAwningMatrix: false,
                 useKanopiMatrix: false,
                 useRomanMatrix: true,
+                useRailMatrix: false,
                 romanMode: 'tracks',
                 romanTrackId: trackId,
                 romanTrackPurchaseMode: 'per_meter',
@@ -1250,6 +1566,89 @@ export default function App() {
               setActiveTab('kalkulator');
               window.scrollTo({ top: 0, behavior: 'smooth' });
               notify('Roman Shade Track dimuat ke kalkulator.');
+            }}
+            onPickRailManual={(railId: string, variantId: string) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                isRollerOutdoor: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
+                useSkylightMatrix: false,
+                useJipprollMatrix: false,
+                useHnhMatrix: false,
+                useAwningMatrix: false,
+                useKanopiMatrix: false,
+                useRomanMatrix: false,
+                useRailMatrix: true,
+                railMode: 'manual',
+                railManualId: railId,
+                railManualVariantId: variantId,
+                railPurchaseUnit: 'per_meter',
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('Rel manual SharpPoint dimuat ke kalkulator.');
+            }}
+            onPickRailMotorized={(brand: RailMotorBrand, trackId: string, motorId: string) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                isRollerOutdoor: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
+                useSkylightMatrix: false,
+                useJipprollMatrix: false,
+                useHnhMatrix: false,
+                useAwningMatrix: false,
+                useKanopiMatrix: false,
+                useRomanMatrix: false,
+                useRailMatrix: true,
+                railMode: 'motorized',
+                railMotorBrand: brand,
+                railMotorTrackId: trackId,
+                railMotorId: motorId,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify('Motorized Curtain Track dimuat ke kalkulator.');
+            }}
+            onPickRailDecorative={(brand: RailDecorativeBrand, finish: RailDecorativeFinish) => {
+              setDraft((prev) => ({
+                ...prev,
+                useRollerMatrix: false,
+                isRollerOutdoor: false,
+                useVerticalMatrix: false,
+                useVenetianMatrix: false,
+                useWoodenMatrix: false,
+                useZebraMatrix: false,
+                useMonsoonMatrix: false,
+                usePvcStripMatrix: false,
+                useSkylightMatrix: false,
+                useJipprollMatrix: false,
+                useHnhMatrix: false,
+                useAwningMatrix: false,
+                useKanopiMatrix: false,
+                useRomanMatrix: false,
+                useRailMatrix: true,
+                railMode: 'dekoratif',
+                railDecoBrand: brand,
+                railDecoFinish: finish,
+                customFabricColor: null,
+              }));
+              setActiveTab('kalkulator');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              notify(`Rel dekoratif ${brand === 'forta' ? 'Forta' : 'Vipo'} dimuat ke kalkulator.`);
             }}
           />
         )}

@@ -68,22 +68,19 @@ export interface UmumGordenValues {
 }
 
 interface UmumGordenPanelProps {
-  sheerProducts: CatalogItem[];
+  sheerProducts?: CatalogItem[];
   selectedProduct: CatalogItem;
   selectedSheer?: CatalogItem;
   settings: BusinessSettings;
   values: UmumGordenValues;
-  onSelectSheer: (sheerId: string) => void;
+  onSelectSheer?: (sheerId: string) => void;
   onPatch: (patch: Partial<UmumGordenValues> & { customFabricColor?: string | null }) => void;
 }
 
 export function UmumGordenPanel({
-  sheerProducts,
   selectedProduct,
-  selectedSheer,
   settings,
   values,
-  onSelectSheer,
   onPatch,
 }: UmumGordenPanelProps) {
   const fabricWidthCm = resolveCurtainFabricWidth(
@@ -118,14 +115,14 @@ export function UmumGordenPanel({
   const vitraseWidthCm = resolveCurtainFabricWidth(
     values.curtainVitraseWidthOption,
     values.curtainVitraseCustomWidthCm,
-    selectedSheer?.fabricWidthCm || CURTAIN_VITRASE_WIDTH_DEFAULT
+    CURTAIN_VITRASE_WIDTH_DEFAULT
   );
   const vitraseFullness =
     values.curtainVitraseFullness && values.curtainVitraseFullness > 0
       ? values.curtainVitraseFullness
       : CURTAIN_VITRASE_FULLNESS_STANDARD;
   const vitraseDetail =
-    values.includeSheer && selectedProduct.category === 'gorden' && selectedSheer
+    values.includeSheer && selectedProduct.category === 'gorden'
       ? calculateFabricNeeds(
           values.widthCm,
           values.heightCm,
@@ -157,7 +154,7 @@ export function UmumGordenPanel({
     values.curtainVitrasePriceOverridePerMeter !== undefined &&
     values.curtainVitrasePriceOverridePerMeter >= 0
       ? values.curtainVitrasePriceOverridePerMeter
-      : selectedSheer?.sellPrice || 0;
+      : 0;
 
   return (
     <div className="space-y-4">
@@ -638,7 +635,7 @@ export function UmumGordenPanel({
         </div>
 
         {/* Vitrase / Sheer */}
-        {selectedProduct.category === 'gorden' && sheerProducts.length > 0 && (
+        {selectedProduct.category === 'gorden' && (
           <div className="rounded-lg border border-[#E2E5EC] p-3 space-y-2.5">
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
@@ -660,42 +657,58 @@ export function UmumGordenPanel({
             </label>
 
             {values.includeSheer && (
-              <div className="pl-6 space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="pl-6 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
-                      Pilihan Kain Vitrase
-                    </label>
-                    <select
-                      value={selectedSheer?.id || ''}
-                      onChange={(e) => onSelectSheer(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
-                    >
-                      {sheerProducts.map((sh) => (
-                        <option key={sh.id} value={sh.id}>
-                          {sh.name} ({formatRupiah(sh.sellPrice)}/m)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
-                      Kode Vitrase (opsional)
+                    <label className="block text-xs font-medium text-[#525B6B] mb-1">
+                      Nama / Seri &amp; Warna Vitrase
                     </label>
                     <input
                       type="text"
                       value={values.curtainVitraseCode}
                       onChange={(e) => onPatch({ curtainVitraseCode: e.target.value })}
-                      placeholder="Contoh: VT-01 Ivory"
-                      className="w-full px-2.5 py-1.5 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      placeholder="Contoh: Voile Linen VL-02 Broken White"
+                      className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#525B6B] mb-1">
+                      Harga Vitrase / meter
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#525B6B]">
+                        Rp
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={
+                          values.curtainVitrasePriceOverridePerMeter !== undefined
+                            ? values.curtainVitrasePriceOverridePerMeter
+                            : ''
+                        }
+                        onChange={(e) =>
+                          onPatch({
+                            curtainVitrasePriceOverridePerMeter:
+                              e.target.value === ''
+                                ? undefined
+                                : Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        placeholder="0"
+                        className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <span className="block text-[10px] text-[#6B7482] mt-0.5 tabular-nums">
+                      Aktif: {formatRupiah(activeVitrasePrice)}/m
+                    </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
-                      Lebar (cm)
+                      Lebar Kain Vitrase (cm)
                     </label>
                     <select
                       value={String(values.curtainVitraseWidthOption)}
@@ -707,7 +720,7 @@ export function UmumGordenPanel({
                               : (Number(e.target.value) as CurtainFabricWidthOption),
                         })
                       }
-                      className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                     >
                       {CURTAIN_FABRIC_WIDTH_PRESETS.map((w) => (
                         <option key={w} value={String(w)}>
@@ -737,30 +750,6 @@ export function UmumGordenPanel({
                       className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
-                      Harga / m
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={
-                        values.curtainVitrasePriceOverridePerMeter !== undefined
-                          ? values.curtainVitrasePriceOverridePerMeter
-                          : ''
-                      }
-                      onChange={(e) =>
-                        onPatch({
-                          curtainVitrasePriceOverridePerMeter:
-                            e.target.value === ''
-                              ? undefined
-                              : Math.max(0, Number(e.target.value) || 0),
-                        })
-                      }
-                      placeholder={String(selectedSheer?.sellPrice || 0)}
-                      className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
-                    />
-                  </div>
                 </div>
 
                 {values.curtainVitraseWidthOption === 'custom' && (
@@ -781,7 +770,7 @@ export function UmumGordenPanel({
                   </div>
                 )}
 
-                {vitraseDetail && (
+                {vitraseDetail && vitraseDetail.valid && (
                   <CurtainCuttingDiagram label="Vitrase" detail={vitraseDetail} />
                 )}
               </div>
