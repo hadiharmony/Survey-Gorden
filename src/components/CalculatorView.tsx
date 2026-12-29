@@ -2284,15 +2284,15 @@ export function CalculatorView({
         </p>
       </div>
 
-      {/* 2. Mode Harga Modal (hijau muda) - Reset */}
+      {/* 2. Mode Harga Modal - Reset */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setShowCostMargin((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
             showCostMargin
-              ? 'bg-[#D7F0E3] hover:bg-[#C6E8D6] text-[#11423A] border-[#88CAA8]'
-              : 'bg-[#E9F7EF] hover:bg-[#D7F0E3] text-[#1E5C53] border-[#B7DFC9]'
+              ? 'bg-[#E9F7EF] hover:bg-[#D7F0E3] text-[#1E5C53] border-[#B7DFC9]'
+              : 'bg-white hover:text-[#141921] hover:border-[#CBD2DC] text-[#525B6B] border-[#E2E5EC]'
           }`}
         >
           {showCostMargin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -7426,15 +7426,15 @@ export function CalculatorView({
 
               {/* Optional internal cost & margin view */}
               {showCostMargin && (
-                <div className="pt-2.5 mt-2.5 border-t border-[#E2E5EC] flex items-center justify-between text-xs bg-[#F7F8FA] -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5">
+                <div className="pt-2.5 mt-2.5 border-t border-b border-[#B7DFC9] flex items-center justify-between text-xs bg-[#E9F7EF] -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5">
                   <div>
-                    <span className="text-[#525B6B]">Modal: </span>
+                    <span className="text-[#355A55]">Modal: </span>
                     <span className="font-mono font-medium text-[#141921] tabular-nums">
                       {formatRupiah(isMultiUnit ? multiCalcSummary.totalCost : calc.totalCost)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#525B6B]">Est. Laba: </span>
+                    <span className="text-[#355A55]">Est. Laba: </span>
                     <span className="font-mono font-semibold text-[#1E5C53] tabular-nums">
                       {formatRupiah(isMultiUnit ? multiCalcSummary.estimatedProfit : calc.estimatedProfit)} (
                       {isMultiUnit ? multiCalcSummary.marginPercent : calc.marginPercent}%)
