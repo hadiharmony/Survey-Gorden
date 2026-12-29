@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NumberInput } from './NumberInput';
 import {
   ArrowLeft,
   Check,
@@ -437,15 +438,13 @@ export function ProjectsView({
                       </button>
                     </div>
                   </div>
-                  <input
-                    type="number"
+                  <NumberInput
                     min={0}
-                    value={selectedProject.discountValue || ''}
-                    placeholder="0"
-                    onChange={(e) =>
-                      onUpdateProject(selectedProject.id, {
-                        discountValue: Math.max(0, Number(e.target.value)),
-                      })
+                    value={selectedProject.discountValue}
+                    showZero={false}
+                    emptyFallback={0}
+                    onValueChange={(val) =>
+                      onUpdateProject(selectedProject.id, { discountValue: val ?? 0 })
                     }
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                   />
@@ -454,16 +453,14 @@ export function ProjectsView({
                 {/* Transport fee */}
                 <div>
                   <label className="block text-[#525B6B] mb-1">Biaya Transport / Kirim (Rp)</label>
-                  <input
-                    type="number"
+                  <NumberInput
+                    integer
                     min={0}
-                    step={25000}
-                    value={selectedProject.transportFee || ''}
-                    placeholder="0"
-                    onChange={(e) =>
-                      onUpdateProject(selectedProject.id, {
-                        transportFee: Math.max(0, Number(e.target.value)),
-                      })
+                    value={selectedProject.transportFee}
+                    showZero={false}
+                    emptyFallback={0}
+                    onValueChange={(val) =>
+                      onUpdateProject(selectedProject.id, { transportFee: val ?? 0 })
                     }
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                   />
@@ -523,16 +520,14 @@ export function ProjectsView({
                       Set DP 50%
                     </button>
                   </div>
-                  <input
-                    type="number"
+                  <NumberInput
+                    integer
                     min={0}
-                    step={50000}
-                    value={selectedProject.dpPaid || ''}
-                    placeholder="0"
-                    onChange={(e) =>
-                      onUpdateProject(selectedProject.id, {
-                        dpPaid: Math.max(0, Number(e.target.value)),
-                      })
+                    value={selectedProject.dpPaid}
+                    showZero={false}
+                    emptyFallback={0}
+                    onValueChange={(val) =>
+                      onUpdateProject(selectedProject.id, { dpPaid: val ?? 0 })
                     }
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                   />

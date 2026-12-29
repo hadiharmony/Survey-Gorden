@@ -1,3 +1,4 @@
+import { NumberInput } from './NumberInput';
 import {
   BusinessSettings,
   CatalogItem,
@@ -60,6 +61,7 @@ export interface UmumGordenValues {
   curtainVitraseFullness?: number;
   curtainVitraseCode: string;
   curtainVitrasePriceOverridePerMeter?: number;
+  curtainRailName: string;
   curtainRailPriceOverridePerMeter?: number;
   curtainIncludeTassel: boolean;
   curtainTasselPricePerPasang?: number;
@@ -134,12 +136,11 @@ export function UmumGordenPanel({
       : null;
 
   const isOneWay = values.curtainOpeningType !== 'center';
-  const railSpec = settings.railPrices[values.railType] || settings.railPrices.soka;
   const activeRailPrice =
     values.curtainRailPriceOverridePerMeter !== undefined &&
     values.curtainRailPriceOverridePerMeter >= 0
       ? values.curtainRailPriceOverridePerMeter
-      : railSpec.sellPerMeter;
+      : 0;
   const activeTasselPerPasang =
     values.curtainTasselPricePerPasang !== undefined &&
     values.curtainTasselPricePerPasang >= 0
@@ -195,21 +196,13 @@ export function UmumGordenPanel({
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#525B6B]">
               Rp
             </span>
-            <input
-              type="number"
+            <NumberInput
+              integer
               min={0}
-              value={
-                values.curtainPriceOverridePerMeter !== undefined
-                  ? values.curtainPriceOverridePerMeter
-                  : ''
+              value={values.curtainPriceOverridePerMeter}
+              onValueChange={(val) =>
+                onPatch({ curtainPriceOverridePerMeter: val })
               }
-              onChange={(e) =>
-                onPatch({
-                  curtainPriceOverridePerMeter:
-                    e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0),
-                })
-              }
-              placeholder={new Intl.NumberFormat('id-ID').format(selectedProduct.sellPrice)}
               className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
             />
           </div>
@@ -253,15 +246,12 @@ export function UmumGordenPanel({
               <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
                 Lebar Kain Custom (cm)
               </label>
-              <input
-                type="number"
+              <NumberInput
                 min={50}
                 max={400}
-                value={values.curtainCustomFabricWidthCm || ''}
-                onChange={(e) =>
-                  onPatch({
-                    curtainCustomFabricWidthCm: Number(e.target.value) || undefined,
-                  })
+                value={values.curtainCustomFabricWidthCm}
+                onValueChange={(val) =>
+                  onPatch({ curtainCustomFabricWidthCm: val })
                 }
                 placeholder="Contoh: 150 atau 300"
                 className="w-full sm:w-48 px-3 py-2 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
@@ -321,20 +311,17 @@ export function UmumGordenPanel({
                 Rasio Fullness Custom (contoh: 1.8 atau 2.8)
               </label>
               <div className="relative w-full sm:w-44">
-                <input
-                  type="number"
-                  step="0.1"
+                <NumberInput
                   min={1}
                   max={5}
-                  value={values.curtainCustomFullness || ''}
-                  onChange={(e) => {
-                    const num = Number(e.target.value) || undefined;
+                  value={values.curtainCustomFullness}
+                  onValueChange={(val) =>
                     onPatch({
-                      curtainCustomFullness: num,
-                      ...(num && num > 0 ? { pleatRatio: num } : {}),
-                    });
-                  }}
-                  placeholder="2.5"
+                      curtainCustomFullness: val,
+                      ...(val && val > 0 ? { pleatRatio: val } : {}),
+                    })
+                  }
+                  placeholder="Contoh: 2.5"
                   className="w-full px-3 pr-8 py-2 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#525B6B]">
@@ -421,15 +408,12 @@ export function UmumGordenPanel({
                   <span>Pattern Repeat (cm)</span>
                   <CurtainInfoTrigger topic="patternRepeat" />
                 </label>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   max={250}
-                  value={values.curtainPatternRepeatCm || ''}
-                  onChange={(e) =>
-                    onPatch({
-                      curtainPatternRepeatCm: Number(e.target.value) || undefined,
-                    })
+                  value={values.curtainPatternRepeatCm}
+                  onValueChange={(val) =>
+                    onPatch({ curtainPatternRepeatCm: val })
                   }
                   placeholder="Contoh: 64"
                   className="w-full sm:w-44 px-3 py-1.5 text-xs font-mono bg-white border border-amber-300 rounded-lg focus:border-amber-600 focus:outline-none"
@@ -679,23 +663,13 @@ export function UmumGordenPanel({
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#525B6B]">
                         Rp
                       </span>
-                      <input
-                        type="number"
+                      <NumberInput
+                        integer
                         min={0}
-                        value={
-                          values.curtainVitrasePriceOverridePerMeter !== undefined
-                            ? values.curtainVitrasePriceOverridePerMeter
-                            : ''
+                        value={values.curtainVitrasePriceOverridePerMeter}
+                        onValueChange={(val) =>
+                          onPatch({ curtainVitrasePriceOverridePerMeter: val })
                         }
-                        onChange={(e) =>
-                          onPatch({
-                            curtainVitrasePriceOverridePerMeter:
-                              e.target.value === ''
-                                ? undefined
-                                : Math.max(0, Number(e.target.value) || 0),
-                          })
-                        }
-                        placeholder="0"
                         className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                       />
                     </div>
@@ -734,17 +708,12 @@ export function UmumGordenPanel({
                     <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
                       Fullness (×)
                     </label>
-                    <input
-                      type="number"
-                      step="0.1"
+                    <NumberInput
                       min={1}
                       max={4}
-                      value={values.curtainVitraseFullness || ''}
-                      onChange={(e) =>
-                        onPatch({
-                          curtainVitraseFullness:
-                            e.target.value === '' ? undefined : Number(e.target.value) || undefined,
-                        })
+                      value={values.curtainVitraseFullness}
+                      onValueChange={(val) =>
+                        onPatch({ curtainVitraseFullness: val })
                       }
                       placeholder={String(CURTAIN_VITRASE_FULLNESS_STANDARD)}
                       className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
@@ -754,15 +723,12 @@ export function UmumGordenPanel({
 
                 {values.curtainVitraseWidthOption === 'custom' && (
                   <div>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={50}
                       max={400}
-                      value={values.curtainVitraseCustomWidthCm || ''}
-                      onChange={(e) =>
-                        onPatch({
-                          curtainVitraseCustomWidthCm: Number(e.target.value) || undefined,
-                        })
+                      value={values.curtainVitraseCustomWidthCm}
+                      onValueChange={(val) =>
+                        onPatch({ curtainVitraseCustomWidthCm: val })
                       }
                       placeholder="Lebar kain vitrase custom (cm)"
                       className="w-full sm:w-52 px-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
@@ -795,39 +761,40 @@ export function UmumGordenPanel({
             </span>
           </label>
           {values.includeRail && (
-            <div className="pl-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <select
-                value={values.railType}
-                onChange={(e) => onPatch({ railType: e.target.value as RailType })}
-                className="w-full px-2.5 py-1.5 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
-              >
-                {(Object.keys(settings.railPrices) as RailType[]).map((key) => (
-                  <option key={key} value={key}>
-                    {settings.railPrices[key].label} ({formatRupiah(settings.railPrices[key].sellPerMeter)}/m)
-                  </option>
-                ))}
-              </select>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-[#525B6B]">
-                  Rp
-                </span>
+            <div className="pl-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#525B6B] mb-1">
+                  Nama / Jenis &amp; Warna Rel
+                </label>
                 <input
-                  type="number"
-                  min={0}
-                  value={
-                    values.curtainRailPriceOverridePerMeter !== undefined
-                      ? values.curtainRailPriceOverridePerMeter
-                      : ''
-                  }
-                  onChange={(e) =>
-                    onPatch({
-                      curtainRailPriceOverridePerMeter:
-                        e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  placeholder={`Override (${railSpec.sellPerMeter})`}
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
+                  type="text"
+                  value={values.curtainRailName}
+                  onChange={(e) => onPatch({ curtainRailName: e.target.value })}
+                  placeholder="Contoh: Rel Soka Silver / Batang Kayu"
+                  className="w-full px-3 py-2 text-xs bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#525B6B] mb-1">
+                  Harga Rel / meter
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#525B6B]">
+                    Rp
+                  </span>
+                  <NumberInput
+                    integer
+                    min={0}
+                    value={values.curtainRailPriceOverridePerMeter}
+                    onValueChange={(val) =>
+                      onPatch({ curtainRailPriceOverridePerMeter: val })
+                    }
+                    className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <span className="block text-[10px] text-[#6B7482] mt-0.5 tabular-nums">
+                  Aktif: {formatRupiah(activeRailPrice)}/m
+                </span>
               </div>
             </div>
           )}
@@ -860,21 +827,13 @@ export function UmumGordenPanel({
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-[#525B6B]">
                   Rp
                 </span>
-                <input
-                  type="number"
+                <NumberInput
+                  integer
                   min={0}
-                  value={
-                    values.curtainTasselPricePerPasang !== undefined
-                      ? values.curtainTasselPricePerPasang
-                      : ''
+                  value={values.curtainTasselPricePerPasang}
+                  onValueChange={(val) =>
+                    onPatch({ curtainTasselPricePerPasang: val })
                   }
-                  onChange={(e) =>
-                    onPatch({
-                      curtainTasselPricePerPasang:
-                        e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  placeholder={String(CURTAIN_DEFAULT_TASSEL_PER_PASANG)}
                   className="w-full pl-8 pr-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                 />
               </div>

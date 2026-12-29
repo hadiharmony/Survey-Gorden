@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
+import { NumberInput } from './NumberInput';
 import { Download, RotateCcw, Upload } from 'lucide-react';
-import { AppDataState, BusinessSettings, RailType } from '../types/gorden';
+import { AppDataState, BusinessSettings } from '../types/gorden';
 import { exportAppDataToJson, parseImportedBackup } from '../utils/storage';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -37,18 +38,6 @@ export function SettingsView({
     } finally {
       if (fileRef.current) fileRef.current.value = '';
     }
-  };
-
-  const updateRailPrice = (railKey: RailType, field: 'sellPerMeter' | 'costPerMeter', val: number) => {
-    onUpdateSettings({
-      railPrices: {
-        ...settings.railPrices,
-        [railKey]: {
-          ...settings.railPrices[railKey],
-          [field]: Math.max(0, val),
-        },
-      },
-    });
   };
 
   return (
@@ -137,108 +126,68 @@ export function SettingsView({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Min. Luas Blinds (m²)</label>
-            <input
-              type="number"
-              step={0.1}
+            <NumberInput
               min={0.5}
               value={settings.minBlindsM2}
-              onChange={(e) => onUpdateSettings({ minBlindsM2: Math.max(0.5, Number(e.target.value)) })}
+              emptyFallback={0.5}
+              onValueChange={(val) => onUpdateSettings({ minBlindsM2: val ?? 0 })}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Jasa Jahit Jual (Rp/m)</label>
-            <input
-              type="number"
-              step={1000}
+            <NumberInput
+              integer
+              min={0}
               value={settings.sewingSellPerMeter}
-              onChange={(e) =>
-                onUpdateSettings({ sewingSellPerMeter: Math.max(0, Number(e.target.value)) })
-              }
+              emptyFallback={0}
+              onValueChange={(val) => onUpdateSettings({ sewingSellPerMeter: val ?? 0 })}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Jasa Jahit Modal (Rp/m)</label>
-            <input
-              type="number"
-              step={1000}
+            <NumberInput
+              integer
+              min={0}
               value={settings.sewingCostPerMeter}
-              onChange={(e) =>
-                onUpdateSettings({ sewingCostPerMeter: Math.max(0, Number(e.target.value)) })
-              }
+              emptyFallback={0}
+              onValueChange={(val) => onUpdateSettings({ sewingCostPerMeter: val ?? 0 })}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Jasa Pasang Jual (Rp/unit)</label>
-            <input
-              type="number"
-              step={5000}
+            <NumberInput
+              integer
+              min={0}
               value={settings.installFeePerUnit}
-              onChange={(e) =>
-                onUpdateSettings({ installFeePerUnit: Math.max(0, Number(e.target.value)) })
-              }
+              emptyFallback={0}
+              onValueChange={(val) => onUpdateSettings({ installFeePerUnit: val ?? 0 })}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Cover Box Blinds (Rp/m)</label>
-            <input
-              type="number"
-              step={5000}
+            <NumberInput
+              integer
+              min={0}
               value={settings.boxCoverPricePerMeter}
-              onChange={(e) =>
-                onUpdateSettings({ boxCoverPricePerMeter: Math.max(0, Number(e.target.value)) })
-              }
+              emptyFallback={0}
+              onValueChange={(val) => onUpdateSettings({ boxCoverPricePerMeter: val ?? 0 })}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Tarif PPN (%)</label>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               max={25}
               value={settings.taxPercent}
-              onChange={(e) => onUpdateSettings({ taxPercent: Math.max(0, Number(e.target.value)) })}
+              emptyFallback={0}
+              onValueChange={(val) => onUpdateSettings({ taxPercent: val ?? 0 })}
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
-          </div>
-        </div>
-
-        {/* Rail prices table */}
-        <div className="pt-3 border-t border-[#E2E5EC]">
-          <h3 className="text-xs font-semibold text-[#141921] mb-2.5">Harga Rel Gorden (per meter)</h3>
-          <div className="space-y-2.5">
-            {(Object.keys(settings.railPrices) as RailType[]).map((key) => {
-              const rail = settings.railPrices[key];
-              return (
-                <div key={key} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-xs">
-                  <span className="font-medium text-[#334155]">{rail.label}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[#525B6B] w-11 shrink-0">Modal</span>
-                    <input
-                      type="number"
-                      step={1000}
-                      value={rail.costPerMeter}
-                      onChange={(e) => updateRailPrice(key, 'costPerMeter', Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-md"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[#525B6B] w-11 shrink-0">Jual</span>
-                    <input
-                      type="number"
-                      step={1000}
-                      value={rail.sellPerMeter}
-                      onChange={(e) => updateRailPrice(key, 'sellPerMeter', Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-md"
-                    />
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       </section>
@@ -257,77 +206,64 @@ export function SettingsView({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 text-xs">
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Diskon Dealer / Modal (%)</label>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               max={80}
               value={settings.rollerDealerDiscountPct}
-              onChange={(e) =>
-                onUpdateSettings({
-                  rollerDealerDiscountPct: Math.max(0, Math.min(80, Number(e.target.value))),
-                })
+              emptyFallback={0}
+              onValueChange={(val) =>
+                onUpdateSettings({ rollerDealerDiscountPct: val ?? 0 })
               }
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Diskon Non-Motorized (%)</label>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               max={60}
               value={settings.rollerClientDiscountPct}
-              onChange={(e) =>
-                onUpdateSettings({
-                  rollerClientDiscountPct: Math.max(0, Math.min(60, Number(e.target.value))),
-                })
+              emptyFallback={0}
+              onValueChange={(val) =>
+                onUpdateSettings({ rollerClientDiscountPct: val ?? 0 })
               }
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Diskon Motorized (%)</label>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               max={60}
               value={settings.rollerMotorizedClientDiscountPct}
-              onChange={(e) =>
-                onUpdateSettings({
-                  rollerMotorizedClientDiscountPct: Math.max(
-                    0,
-                    Math.min(60, Number(e.target.value))
-                  ),
-                })
+              emptyFallback={0}
+              onValueChange={(val) =>
+                onUpdateSettings({ rollerMotorizedClientDiscountPct: val ?? 0 })
               }
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Pasang Surabaya (Rp/m²)</label>
-            <input
-              type="number"
-              step={1000}
+            <NumberInput
+              integer
               min={0}
               value={settings.rollerInstallRatePerM2}
-              onChange={(e) =>
-                onUpdateSettings({
-                  rollerInstallRatePerM2: Math.max(0, Number(e.target.value)),
-                })
+              emptyFallback={0}
+              onValueChange={(val) =>
+                onUpdateSettings({ rollerInstallRatePerM2: val ?? 0 })
               }
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />
           </div>
           <div>
             <label className="block font-medium text-[#525B6B] mb-1">Min. Charge Pasang (m²)</label>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               value={settings.rollerInstallMinM2}
-              onChange={(e) =>
-                onUpdateSettings({
-                  rollerInstallMinM2: Math.max(1, Number(e.target.value)),
-                })
+              emptyFallback={1}
+              onValueChange={(val) =>
+                onUpdateSettings({ rollerInstallMinM2: val ?? 0 })
               }
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
             />

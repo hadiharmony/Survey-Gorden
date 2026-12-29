@@ -260,6 +260,7 @@ export function calculateWindowItem(input: {
   vitraseFabricWidthCm?: number;
   vitraseFullness?: number;
   vitrasePriceOverridePerMeter?: number;
+  railName?: string;
   railPriceOverridePerMeter?: number;
   railExtraCm?: number;
   includeTassel?: boolean;
@@ -326,13 +327,12 @@ export function calculateWindowItem(input: {
     const railMetersMain = input.includeRail
       ? Math.round(railLengthPerUnitM * qty * 100) / 100
       : 0;
-    const railSpec = input.settings.railPrices[input.railType] || input.settings.railPrices.soka;
     const railPricePerM =
       input.railPriceOverridePerMeter !== undefined && input.railPriceOverridePerMeter >= 0
         ? input.railPriceOverridePerMeter
-        : railSpec.sellPerMeter;
+        : 0;
     const railSell = Math.round(railMetersMain * railPricePerM);
-    const railCost = Math.round(railMetersMain * railSpec.costPerMeter);
+    const railCost = 0;
 
     const ringsOrHooks = Math.ceil((wCm * pleat) / 16) * qty;
 
@@ -400,7 +400,10 @@ export function calculateWindowItem(input: {
       mainDetail.mode === 'panel' ? `${mainDetail.jumlahPanel} panel` : 'kain utuh';
     const parts = [`Kain ${formatNumber(fabricMetersMain, 2)} m (${modeTag})`];
     if (fabricMetersSheer > 0) parts.push(`Vitrase ${formatNumber(fabricMetersSheer, 2)} m`);
-    if (railMetersMain > 0) parts.push(`Rel ${formatNumber(railMetersMain, 2)} m`);
+    if (railMetersMain > 0) {
+      const rName = input.railName?.trim();
+      parts.push(`${rName ? `Rel ${rName}` : 'Rel'} ${formatNumber(railMetersMain, 2)} m`);
+    }
     if (addonsSell > 0)
       parts.push(isOneWay ? `Tassel ${qty} pcs` : `Tassel ${qty} psg`);
 

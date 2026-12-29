@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { NumberInput } from './NumberInput';
 import {
   AlertTriangle,
   Check,
@@ -444,6 +445,7 @@ export interface CalculatorDraft {
   curtainVitraseFullness?: number;
   curtainVitraseCode: string;
   curtainVitrasePriceOverridePerMeter?: number;
+  curtainRailName: string;
   curtainRailPriceOverridePerMeter?: number;
   curtainIncludeTassel: boolean;
   curtainTasselPricePerPasang?: number;
@@ -1624,6 +1626,7 @@ export function CalculatorView({
       vitraseFabricWidthCm: resolvedVitraseWidth,
       vitraseFullness: draft.curtainVitraseFullness,
       vitrasePriceOverridePerMeter: draft.curtainVitrasePriceOverridePerMeter,
+      railName: draft.curtainRailName,
       railPriceOverridePerMeter: draft.curtainRailPriceOverridePerMeter,
       includeTassel: draft.curtainIncludeTassel,
       tasselPricePerPasang: draft.curtainTasselPricePerPasang,
@@ -2145,6 +2148,7 @@ export function CalculatorView({
       curtainVitrasePriceOverridePerMeter: !isAnyMatrixMode
         ? draft.curtainVitrasePriceOverridePerMeter
         : undefined,
+      curtainRailName: !isAnyMatrixMode ? draft.curtainRailName : undefined,
       curtainRailPriceOverridePerMeter: !isAnyMatrixMode
         ? draft.curtainRailPriceOverridePerMeter
         : undefined,
@@ -2767,15 +2771,15 @@ export function CalculatorView({
                   <label htmlFor="width-cm" className="block text-xs font-medium text-[#525B6B] mb-1.5">
                     Lebar (cm)
                   </label>
-                  <input
+                  <NumberInput
                     id="width-cm"
-                    type="number"
-                    inputMode="decimal"
                     min={10}
                     max={1500}
-                    value={draft.widthCm || ''}
-                    placeholder="0"
-                    onChange={(e) => onChangeDraft({ widthCm: Number(e.target.value) })}
+                    value={draft.widthCm}
+                    showZero={false}
+                    emptyFallback={0}
+                    placeholder=""
+                    onValueChange={(val) => onChangeDraft({ widthCm: val ?? 0 })}
                     className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -2785,15 +2789,15 @@ export function CalculatorView({
                       ? 'Panjang / Kedepan (cm)'
                       : 'Tinggi (cm)'}
                   </label>
-                  <input
+                  <NumberInput
                     id="height-cm"
-                    type="number"
-                    inputMode="decimal"
                     min={10}
                     max={isSkylightMode ? 1500 : 800}
-                    value={draft.heightCm || ''}
-                    placeholder="0"
-                    onChange={(e) => onChangeDraft({ heightCm: Number(e.target.value) })}
+                    value={draft.heightCm}
+                    showZero={false}
+                    emptyFallback={0}
+                    placeholder=""
+                    onValueChange={(val) => onChangeDraft({ heightCm: val ?? 0 })}
                     className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -2801,14 +2805,14 @@ export function CalculatorView({
                   <label htmlFor="qty-unit" className="block text-xs font-medium text-[#525B6B] mb-1.5">
                     Jumlah (unit)
                   </label>
-                  <input
+                  <NumberInput
                     id="qty-unit"
-                    type="number"
-                    inputMode="numeric"
+                    integer
                     min={1}
                     max={100}
-                    value={draft.qty || ''}
-                    onChange={(e) => onChangeDraft({ qty: Math.max(1, Number(e.target.value)) })}
+                    value={draft.qty}
+                    emptyFallback={1}
+                    onValueChange={(val) => onChangeDraft({ qty: val ?? 0 })}
                     className="w-full px-3 py-2.5 text-base font-mono font-medium tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -4491,16 +4495,14 @@ export function CalculatorView({
                           /pcs
                         </span>
                       </div>
-                      <input
-                        type="number"
-                        inputMode="numeric"
+                      <NumberInput
+                        integer
                         min={0}
                         max={20}
                         value={draft.venetianHoldDownQty}
-                        onChange={(e) =>
-                          onChangeDraft({
-                            venetianHoldDownQty: Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                          })
+                        emptyFallback={0}
+                        onValueChange={(val) =>
+                          onChangeDraft({ venetianHoldDownQty: val ?? 0 })
                         }
                         className="w-16 px-2 py-1.5 text-xs font-mono text-center tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-md focus:border-[#1E5C53] focus:outline-none"
                         aria-label="Jumlah bracket hold-down"
@@ -5092,17 +5094,16 @@ export function CalculatorView({
                       >
                         Qty
                       </label>
-                      <input
+                      <NumberInput
                         id="ms-joint-qty"
-                        type="number"
+                        integer
                         min={1}
                         max={20}
                         disabled={draft.monsoonJointId === 'none'}
                         value={draft.monsoonJointQty}
-                        onChange={(e) =>
-                          onChangeDraft({
-                            monsoonJointQty: Math.max(1, Number(e.target.value) || 1),
-                          })
+                        emptyFallback={1}
+                        onValueChange={(val) =>
+                          onChangeDraft({ monsoonJointQty: val ?? 0 })
                         }
                         className="w-full px-2.5 py-2 text-xs font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:bg-white focus:outline-none disabled:opacity-50"
                       />
@@ -5702,19 +5703,14 @@ export function CalculatorView({
                         <label className="block text-[11px] text-[#525B6B] mb-1">
                           Jarak Backing Bar (60–100 cm)
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
+                          integer
                           min={60}
                           max={100}
-                          step={5}
                           value={draft.skylightRomanBackingSpacingCm}
-                          onChange={(e) =>
-                            onChangeDraft({
-                              skylightRomanBackingSpacingCm: Math.max(
-                                60,
-                                Math.min(100, Number(e.target.value) || 80)
-                              ),
-                            })
+                          emptyFallback={80}
+                          onValueChange={(val) =>
+                            onChangeDraft({ skylightRomanBackingSpacingCm: val ?? 80 })
                           }
                           className="w-full px-2.5 py-1.5 bg-white border border-[#D4D8E1] rounded-md font-mono tabular-nums"
                         />
@@ -6202,12 +6198,12 @@ export function CalculatorView({
                         <label className="block font-medium text-[#525B6B] mb-1">
                           Panjang Sisi Belokan ({draft.hnhShape === 'u_type' ? '×2 sisi' : '×1 sisi'}) — cm
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           max={600}
                           value={draft.hnhSideDepthCm}
-                          onChange={(e) => onChangeDraft({ hnhSideDepthCm: Number(e.target.value) })}
+                          emptyFallback={0}
+                          onValueChange={(val) => onChangeDraft({ hnhSideDepthCm: val ?? 0 })}
                           className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-white border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                         />
                       </div>
@@ -6247,12 +6243,13 @@ export function CalculatorView({
                           </option>
                         ))}
                       </select>
-                      <input
-                        type="number"
+                      <NumberInput
+                        integer
                         min={0}
                         max={20}
                         value={draft.hnhCurvedQty}
-                        onChange={(e) => onChangeDraft({ hnhCurvedQty: Number(e.target.value) })}
+                        emptyFallback={0}
+                        onValueChange={(val) => onChangeDraft({ hnhCurvedQty: val ?? 0 })}
                         className="w-14 px-2 py-2 text-xs font-mono text-center bg-white border border-[#D4D8E1] rounded-lg"
                         aria-label="Jumlah curved rail"
                       />
@@ -6280,12 +6277,13 @@ export function CalculatorView({
                           </option>
                         ))}
                       </select>
-                      <input
-                        type="number"
+                      <NumberInput
+                        integer
                         min={0}
                         max={30}
                         value={draft.hnhPipeQty}
-                        onChange={(e) => onChangeDraft({ hnhPipeQty: Number(e.target.value) })}
+                        emptyFallback={0}
+                        onValueChange={(val) => onChangeDraft({ hnhPipeQty: val ?? 0 })}
                         className="w-14 px-2 py-2 text-xs font-mono text-center bg-white border border-[#D4D8E1] rounded-lg"
                         aria-label="Jumlah connecting pipe"
                       />
@@ -6319,12 +6317,13 @@ export function CalculatorView({
                   ))}
                   <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#FAFBFC] border border-[#E2E5EC] text-[11px]">
                     <span className="truncate flex-1">Lengkung 90°</span>
-                    <input
-                      type="number"
+                    <NumberInput
+                      integer
                       min={0}
                       max={10}
                       value={draft.hnhSeamlessBendQty}
-                      onChange={(e) => onChangeDraft({ hnhSeamlessBendQty: Number(e.target.value) })}
+                      emptyFallback={0}
+                      onValueChange={(val) => onChangeDraft({ hnhSeamlessBendQty: val ?? 0 })}
                       className="w-10 px-1 py-0.5 font-mono text-center bg-white border border-[#D4D8E1] rounded"
                       aria-label="Jumlah titik lengkung 90 derajat tanpa sambungan"
                     />
@@ -6414,13 +6413,14 @@ export function CalculatorView({
                         <label className="block text-[10px] font-medium text-[#234E49] mb-1">
                           Harga Kain RS / Anti-Bakteri (Rp / meter)
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
+                          integer
                           min={0}
-                          step={5000}
                           value={draft.hnhCustomFabricPricePerM}
-                          onChange={(e) =>
-                            onChangeDraft({ hnhCustomFabricPricePerM: Number(e.target.value) })
+                          showZero={false}
+                          emptyFallback={0}
+                          onValueChange={(val) =>
+                            onChangeDraft({ hnhCustomFabricPricePerM: val ?? 0 })
                           }
                           className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#C6E2DE] rounded-lg"
                         />
@@ -6615,15 +6615,14 @@ export function CalculatorView({
                       <label className="block text-[11px] text-[#525B6B] mb-1">
                         Bracket Box (pcs)
                       </label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        integer
                         min={0}
                         max={20}
                         value={draft.awningBracketBoxQty}
-                        onChange={(e) =>
-                          onChangeDraft({
-                            awningBracketBoxQty: Math.max(0, Number(e.target.value) || 0),
-                          })
+                        emptyFallback={0}
+                        onValueChange={(val) =>
+                          onChangeDraft({ awningBracketBoxQty: val ?? 0 })
                         }
                         className="w-full px-2.5 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                       />
@@ -6632,15 +6631,14 @@ export function CalculatorView({
                       <label className="block text-[11px] text-[#525B6B] mb-1">
                         Central Wheel (pcs)
                       </label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        integer
                         min={0}
                         max={10}
                         value={draft.awningCentralWheelQty}
-                        onChange={(e) =>
-                          onChangeDraft({
-                            awningCentralWheelQty: Math.max(0, Number(e.target.value) || 0),
-                          })
+                        emptyFallback={0}
+                        onValueChange={(val) =>
+                          onChangeDraft({ awningCentralWheelQty: val ?? 0 })
                         }
                         className="w-full px-2.5 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                       />
@@ -6668,15 +6666,14 @@ export function CalculatorView({
                       </div>
                       <div>
                         <label className="block text-[11px] text-[#525B6B] mb-1">Qty</label>
-                        <input
-                          type="number"
+                        <NumberInput
+                          integer
                           min={0}
                           max={20}
                           value={draft.awningBracketCeilingQty}
-                          onChange={(e) =>
-                            onChangeDraft({
-                              awningBracketCeilingQty: Math.max(0, Number(e.target.value) || 0),
-                            })
+                          emptyFallback={0}
+                          onValueChange={(val) =>
+                            onChangeDraft({ awningBracketCeilingQty: val ?? 0 })
                           }
                           className="w-full px-2 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                         />
@@ -6723,15 +6720,14 @@ export function CalculatorView({
                       <label className="block text-[11px] text-[#525B6B] mb-1">
                         Jml Pasang
                       </label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        integer
                         min={0}
                         max={10}
                         value={draft.awningExtraArmQty}
-                        onChange={(e) =>
-                          onChangeDraft({
-                            awningExtraArmQty: Math.max(0, Number(e.target.value) || 0),
-                          })
+                        emptyFallback={0}
+                        onValueChange={(val) =>
+                          onChangeDraft({ awningExtraArmQty: val ?? 0 })
                         }
                         className="w-full px-2.5 py-1.5 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                       />
@@ -6890,15 +6886,14 @@ export function CalculatorView({
                             ? 'Tinggi Sisi — A (cm)'
                             : 'Tinggi Busur — 1 (cm)'}
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={20}
                           max={600}
-                          value={draft.kanopiSideHeightCm || ''}
-                          onChange={(e) =>
-                            onChangeDraft({
-                              kanopiSideHeightCm: Math.max(10, Number(e.target.value) || 0),
-                            })
+                          value={draft.kanopiSideHeightCm}
+                          showZero={false}
+                          emptyFallback={0}
+                          onValueChange={(val) =>
+                            onChangeDraft({ kanopiSideHeightCm: val ?? 0 })
                           }
                           className="w-full px-3 py-2 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                         />
@@ -6909,15 +6904,14 @@ export function CalculatorView({
                             ? 'Miring / Kedepan — B (cm)'
                             : 'Panjang Atas / Bentang — 2 (cm)'}
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={20}
                           max={800}
-                          value={draft.kanopiSlopeDepthCm || ''}
-                          onChange={(e) =>
-                            onChangeDraft({
-                              kanopiSlopeDepthCm: Math.max(10, Number(e.target.value) || 0),
-                            })
+                          value={draft.kanopiSlopeDepthCm}
+                          showZero={false}
+                          emptyFallback={0}
+                          onValueChange={(val) =>
+                            onChangeDraft({ kanopiSlopeDepthCm: val ?? 0 })
                           }
                           className="w-full px-3 py-2 font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                         />
@@ -7066,6 +7060,7 @@ export function CalculatorView({
                   curtainVitraseFullness: draft.curtainVitraseFullness,
                   curtainVitraseCode: draft.curtainVitraseCode,
                   curtainVitrasePriceOverridePerMeter: draft.curtainVitrasePriceOverridePerMeter,
+                  curtainRailName: draft.curtainRailName,
                   curtainRailPriceOverridePerMeter: draft.curtainRailPriceOverridePerMeter,
                   curtainIncludeTassel: draft.curtainIncludeTassel,
                   curtainTasselPricePerPasang: draft.curtainTasselPricePerPasang,

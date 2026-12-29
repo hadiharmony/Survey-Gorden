@@ -251,6 +251,7 @@ function createInitialDraft(catalog: CatalogItem[], defaultPleat: number): Calcu
     curtainVitraseFullness: undefined,
     curtainVitraseCode: '',
     curtainVitrasePriceOverridePerMeter: undefined,
+    curtainRailName: '',
     curtainRailPriceOverridePerMeter: undefined,
     curtainIncludeTassel: false,
     curtainTasselPricePerPasang: undefined,
@@ -284,6 +285,7 @@ function createBlankUnitDraft(
     curtainPriceOverridePerMeter: undefined,
     curtainVitraseCode: '',
     curtainVitrasePriceOverridePerMeter: undefined,
+    curtainRailName: '',
     curtainRailPriceOverridePerMeter: undefined,
     curtainTasselPricePerPasang: undefined,
     curtainInstallFeeOverridePerUnit: undefined,
@@ -823,7 +825,15 @@ export default function App() {
           : w.includeSheer && w.sheerProductId
           ? data.catalog.find((c) => c.id === w.sheerProductId)?.sellPrice
           : undefined,
-      curtainRailPriceOverridePerMeter: w.curtainRailPriceOverridePerMeter,
+      curtainRailName:
+        w.curtainRailName ||
+        (w.includeRail && w.railType ? data.settings.railPrices[w.railType]?.label || '' : ''),
+      curtainRailPriceOverridePerMeter:
+        w.curtainRailPriceOverridePerMeter !== undefined
+          ? w.curtainRailPriceOverridePerMeter
+          : w.includeRail && w.railType
+          ? data.settings.railPrices[w.railType]?.sellPerMeter
+          : undefined,
       curtainIncludeTassel: Boolean(w.curtainIncludeTassel),
       curtainTasselPricePerPasang: w.curtainTasselPricePerPasang,
       curtainIncludeSewingFee: w.curtainIncludeSewingFee ?? true,

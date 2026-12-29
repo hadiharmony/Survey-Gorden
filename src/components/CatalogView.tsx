@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NumberInput } from './NumberInput';
 import { Calculator, Edit3, Plus, Trash2, X } from 'lucide-react';
 import {
   BusinessSettings,
@@ -733,12 +734,13 @@ export function CatalogView({
                   <label className="block font-medium text-[#525B6B] mb-1">
                     Harga Modal (Rp / {form.unit === 'm2' ? 'm²' : 'm'})
                   </label>
-                  <input
-                    type="number"
+                  <NumberInput
+                    integer
                     min={0}
-                    step={1000}
                     value={form.costPrice}
-                    onChange={(e) => setForm({ ...form, costPrice: Number(e.target.value) })}
+                    showZero={false}
+                    emptyFallback={0}
+                    onValueChange={(val) => setForm({ ...form, costPrice: val ?? 0 })}
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                   />
                 </div>
@@ -746,12 +748,13 @@ export function CatalogView({
                   <label className="block font-medium text-[#525B6B] mb-1">
                     Harga Jual (Rp / {form.unit === 'm2' ? 'm²' : 'm'})
                   </label>
-                  <input
-                    type="number"
+                  <NumberInput
+                    integer
                     min={0}
-                    step={1000}
                     value={form.sellPrice}
-                    onChange={(e) => setForm({ ...form, sellPrice: Number(e.target.value) })}
+                    showZero={false}
+                    emptyFallback={0}
+                    onValueChange={(val) => setForm({ ...form, sellPrice: val ?? 0 })}
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
                   />
                 </div>

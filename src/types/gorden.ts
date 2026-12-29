@@ -612,6 +612,7 @@ export interface WindowItem {
   curtainVitraseFullness?: number;
   curtainVitraseCode?: string;
   curtainVitrasePriceOverridePerMeter?: number;
+  curtainRailName?: string;
   curtainRailPriceOverridePerMeter?: number;
   curtainIncludeTassel?: boolean;
   curtainTasselPricePerPasang?: number;

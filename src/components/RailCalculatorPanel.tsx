@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NumberInput } from './NumberInput';
 import { Search } from 'lucide-react';
 import {
   BusinessSettings,
@@ -198,13 +199,12 @@ export function RailCalculatorPanel({
               <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
                 Jumlah {values.railPurchaseUnit === 'paket_20' ? 'Paket (20 btg)' : 'Batang (@6m)'}
               </label>
-              <input
-                type="number"
+              <NumberInput
+                integer
                 min={1}
                 value={values.railManualUnitQty}
-                onChange={(e) =>
-                  onPatch({ railManualUnitQty: Math.max(1, Math.floor(Number(e.target.value) || 1)) })
-                }
+                emptyFallback={1}
+                onValueChange={(val) => onPatch({ railManualUnitQty: val ?? 0 })}
                 className="w-32 px-3 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
               />
             </div>
@@ -454,49 +454,45 @@ export function RailCalculatorPanel({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
               <label className="block text-[11px] text-[#525B6B] mb-1">Jml Batang</label>
-              <input
-                type="number"
+              <NumberInput
+                integer
                 min={1}
                 value={values.railDecoRodQty}
-                onChange={(e) =>
-                  onPatch({ railDecoRodQty: Math.max(1, Math.floor(Number(e.target.value) || 1)) })
-                }
+                emptyFallback={1}
+                onValueChange={(val) => onPatch({ railDecoRodQty: val ?? 0 })}
                 className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
               />
             </div>
             <div>
               <label className="block text-[11px] text-[#525B6B] mb-1">Endcap (pcs)</label>
-              <input
-                type="number"
+              <NumberInput
+                integer
                 min={0}
                 value={values.railDecoEndCapQty}
-                onChange={(e) =>
-                  onPatch({ railDecoEndCapQty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
-                }
+                emptyFallback={0}
+                onValueChange={(val) => onPatch({ railDecoEndCapQty: val ?? 0 })}
                 className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
               />
             </div>
             <div>
               <label className="block text-[11px] text-[#525B6B] mb-1">Bracket (pcs)</label>
-              <input
-                type="number"
+              <NumberInput
+                integer
                 min={0}
                 value={values.railDecoBracketQty}
-                onChange={(e) =>
-                  onPatch({ railDecoBracketQty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
-                }
+                emptyFallback={0}
+                onValueChange={(val) => onPatch({ railDecoBracketQty: val ?? 0 })}
                 className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
               />
             </div>
             <div>
               <label className="block text-[11px] text-[#525B6B] mb-1">Ring PP (pcs)</label>
-              <input
-                type="number"
+              <NumberInput
+                integer
                 min={0}
                 value={values.railDecoRingQty}
-                onChange={(e) =>
-                  onPatch({ railDecoRingQty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
-                }
+                emptyFallback={0}
+                onValueChange={(val) => onPatch({ railDecoRingQty: val ?? 0 })}
                 className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
               />
             </div>

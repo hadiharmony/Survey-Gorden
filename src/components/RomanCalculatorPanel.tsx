@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NumberInput } from './NumberInput';
 import { Check, Search } from 'lucide-react';
 import {
   BusinessSettings,
@@ -315,13 +316,12 @@ export function RomanCalculatorPanel({
               <label className="block text-[11px] font-medium text-[#525B6B] mb-1">
                 Jumlah Paket
               </label>
-              <input
-                type="number"
+              <NumberInput
+                integer
                 min={1}
                 value={values.romanTrackPaketQty}
-                onChange={(e) =>
-                  onPatch({ romanTrackPaketQty: Math.max(1, Number(e.target.value) || 1) })
-                }
+                emptyFallback={1}
+                onValueChange={(val) => onPatch({ romanTrackPaketQty: val ?? 0 })}
                 className="w-32 px-3 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg focus:border-[#1E5C53] focus:outline-none"
               />
             </div>
@@ -386,42 +386,37 @@ export function RomanCalculatorPanel({
           </div>
           <div>
             <label className="block text-[11px] text-[#525B6B] mb-1">Panjang (m¹)</label>
-            <input
-              type="number"
-              step="0.1"
+            <NumberInput
               min={0}
               disabled={values.romanBackingBarType === 'none'}
-              value={values.romanBackingBarMeters || ''}
-              onChange={(e) =>
-                onPatch({ romanBackingBarMeters: Math.max(0, Number(e.target.value) || 0) })
-              }
-              placeholder="0"
+              value={values.romanBackingBarMeters}
+              showZero={false}
+              emptyFallback={0}
+              onValueChange={(val) => onPatch({ romanBackingBarMeters: val ?? 0 })}
               className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg disabled:opacity-50"
             />
           </div>
           <div>
             <label className="block text-[11px] text-[#525B6B] mb-1">End Cup (pcs)</label>
-            <input
-              type="number"
+            <NumberInput
+              integer
               min={0}
-              value={values.romanEndCupQty || ''}
-              onChange={(e) =>
-                onPatch({ romanEndCupQty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
-              }
-              placeholder="0"
+              value={values.romanEndCupQty}
+              showZero={false}
+              emptyFallback={0}
+              onValueChange={(val) => onPatch({ romanEndCupQty: val ?? 0 })}
               className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
             />
           </div>
           <div>
             <label className="block text-[11px] text-[#525B6B] mb-1">Ring Bar (pcs)</label>
-            <input
-              type="number"
+            <NumberInput
+              integer
               min={0}
-              value={values.romanRingBarQty || ''}
-              onChange={(e) =>
-                onPatch({ romanRingBarQty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
-              }
-              placeholder="0"
+              value={values.romanRingBarQty}
+              showZero={false}
+              emptyFallback={0}
+              onValueChange={(val) => onPatch({ romanRingBarQty: val ?? 0 })}
               className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
             />
           </div>
@@ -432,16 +427,13 @@ export function RomanCalculatorPanel({
             <label className="block text-[11px] text-[#525B6B] mb-1">
               Metal Connector 90° (pcs)
             </label>
-            <input
-              type="number"
+            <NumberInput
+              integer
               min={0}
-              value={values.romanMetalConnectorQty || ''}
-              onChange={(e) =>
-                onPatch({
-                  romanMetalConnectorQty: Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                })
-              }
-              placeholder="0"
+              value={values.romanMetalConnectorQty}
+              showZero={false}
+              emptyFallback={0}
+              onValueChange={(val) => onPatch({ romanMetalConnectorQty: val ?? 0 })}
               className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAFBFC] border border-[#D4D8E1] rounded-lg"
             />
           </div>
